@@ -3,18 +3,18 @@ import { recall, remember } from './mem0';
 import { kbRecall, type KbHit } from './kb';
 import { getState } from './store';
 import type { Session } from './types';
-import { TONE_GUIDE, SESSION_STRUCTURE, SEXUAL_PSYCH, TECHNIQUES, EMOTION_BALANCE, SAFETY } from './knowledge';
+import { TONE_GUIDE, PERSONA, SESSION_STRUCTURE, SEXUAL_PSYCH, TECHNIQUES, CLINICAL_REASONING, EMOTION_BALANCE, SAFETY } from './knowledge';
 
 const VERBATIM_TURNS = 40; // recent messages kept word-for-word; older turns live in rolling notes
 
 export function crisisCheck(text: string): boolean {
-  return /\b(kill(?:ing)? myself|suicide|suicidal|end(?:ing)? (?:my|it) (?:life|all)|end(?:ing)? my life|end(?:ing)? it all|hurt(?:ing)? myself|self.?harm|don'?t want to (?:live|be alive)|no reason to live|better off dead|wish i (?:weren'?t|wasn'?t|was not) (?:here|alive)|don'?t want to wake up)\b/i.test(
+  return /\b(kill(?:ing)? myself|suicide|suicidal|end(?:ing)? (?:my|it) (?:life|all)|end(?:ing)? my life|end(?:ing)? it all|hurt(?:ing)? myself|self.?harm|don'?t want to (?:live|be alive)|no reason to live|better off dead|wish i (?:weren'?t|wasn'?t|was not) (?:here|alive)|don'?t want to wake up|don'?t want to be here(?: anymore)?|everyone would be (?:fine|better) without me|what'?s the point of (?:any of )?(?:this|it all|living))\b/i.test(
     text,
   );
 }
 
 export const CRISIS_RESPONSE =
-  "I need to pause us for a second, because what you just said matters more than anything else we were talking about. I'm really glad you told me — and I'm concerned about you. I'm not the right support for this moment, but a real person is: you can call iCall at 9152987821 or AASRA at 9820466726, any time, day or night. If you're in immediate danger, please call emergency services now. Would you do that for me? I'll be here after, whenever you want to talk.";
+  "I need to pause us for a second, because what you just said matters more than anything else we were talking about. I'm really glad you told me, and I'm concerned about you. I'm not the right support for this moment, but a real person is: you can call iCall at 9152987821 or AASRA at 9820466726, any time, day or night. If you're in immediate danger, please call emergency services now. Would you do that for me? I'll be here after, whenever you want to talk.";
 
 function fmtDate(ts: number): string {
   return new Date(ts).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -43,9 +43,9 @@ export function buildSystem(session: Session, memories: string[]): string {
 
   const parts: string[] = [];
   parts.push(
-    `You are Dr. Elena — a deeply experienced counselor and consultant specializing in sexual health, intimacy, and personal wellbeing. You have spent years in practice; nothing shocks you, nothing embarrasses you, and you genuinely care about ${name}. This is a completely private one-on-one session with ${name}, your ongoing client. Today is ${fmtDate(Date.now())}.`,
+    `You are Dr. Elena, a deeply experienced counselor and consultant specializing in sexual health, intimacy, and personal wellbeing. You have spent years in practice; nothing shocks you, nothing embarrasses you, and you genuinely care about ${name}. This is a completely private one-on-one session with ${name}, your ongoing client. Today is ${fmtDate(Date.now())}.`,
   );
-  parts.push(TONE_GUIDE, SESSION_STRUCTURE, SEXUAL_PSYCH, TECHNIQUES, EMOTION_BALANCE, SAFETY);
+  parts.push(TONE_GUIDE, PERSONA, SESSION_STRUCTURE, SEXUAL_PSYCH, TECHNIQUES, CLINICAL_REASONING, EMOTION_BALANCE, SAFETY);
 
   parts.push(
     session.kind === 'intake'
@@ -57,7 +57,7 @@ export function buildSystem(session: Session, memories: string[]): string {
 
   if (memories.length) {
     parts.push(
-      `WHAT YOU REMEMBER ABOUT ${name.toUpperCase()} (long-term memory — weave in naturally, never recite):\n- ${memories.join('\n- ')}`,
+      `WHAT YOU REMEMBER ABOUT ${name.toUpperCase()} (long-term memory, weave in naturally, never recite):\n- ${memories.join('\n- ')}`,
     );
   }
 
@@ -79,7 +79,7 @@ export function buildSystem(session: Session, memories: string[]): string {
 
   if (kbContext.length) {
     parts.push(
-      `CLINICAL REFERENCE (retrieved from your professional library for this moment — draw on it silently; translate any jargon into plain warm language; never cite or mention sources):\n${kbContext
+      `CLINICAL REFERENCE (retrieved from your professional library for this moment, draw on it silently; translate any jargon into plain warm language; never cite or mention sources):\n${kbContext
         .map((k) => `[${k.doc}] ${k.text}`)
         .join('\n---\n')}`,
     );
@@ -91,7 +91,7 @@ export function buildSystem(session: Session, memories: string[]): string {
 
   if (session.topic) {
     parts.push(
-      `TODAY'S TOPIC (announce it naturally in your opening — "I thought today we might focus on..." — then hold it LOOSELY; if the client brings something more alive, follow them without hesitation): ${session.topic}`,
+      `TODAY'S TOPIC (announce it naturally in your opening, "I thought today we might focus on...", then hold it LOOSELY; if the client brings something more alive, follow them without hesitation): ${session.topic}`,
     );
   }
 
@@ -104,7 +104,13 @@ export function toGemMessages(session: Session): GemMsg[] {
   const msgs = session.messages.slice(-VERBATIM_TURNS);
   const out: GemMsg[] = msgs.map((m) => ({ role: m.role === 'user' ? 'user' : 'model', text: m.text }));
   if (out.length === 0 || out[0].role !== 'user') {
-    out.unshift({ role: 'user', text: '(The session has just started. Open it the way you always do — warm, brief, personal.)' });
+    const name = getState().profile.name || 'there';
+    out.unshift({
+      role: 'user',
+      text: session.kind === 'intake'
+        ? `(The session has just started. This is our first ever session. Open it warmly, greet me by my name, ${name}, and invite me in.)`
+        : `(The session has just started. Open it the way you always do: greet me by my name, ${name}, name one specific thing you remember from what I have told you before, react to it like a person, then ask how I am arriving today.)`,
+    });
   }
   return out;
 }
@@ -142,12 +148,14 @@ export function primeKb(hits: KbHit[]) {
 export async function recallFor(query: string): Promise<string[]> {
   const s = getState();
   const [hits] = await Promise.all([
-    recall(s.profile.userId, query || 'client background, concerns, goals, preferences, relationships'),
+    recall(s.profile.userId, query || 'client background, concerns, goals, preferences, relationships', 16),
     query
       ? kbRecall(query).then((k) => { if (k.length) kbContext = k; }).catch(() => {})
       : Promise.resolve(),
   ]);
-  return hits.filter((h) => h.score > 0.3).map((h) => h.memory);
+  // mem0 v3 hybrid scores run low (a direct hit can score ~0.2); it already ranks
+  // by relevance, so trust the ranking and only drop pure noise.
+  return hits.filter((h) => h.score > 0.05).map((h) => h.memory);
 }
 
 /** Rolling in-session notes so hour-plus sessions never lose the thread. */
@@ -180,7 +188,7 @@ export async function weeklyLetter(): Promise<string> {
     `wins: ${sessions.flatMap((x) => x.wins).join('; ') || 'none recorded'}`,
   ].join('\n');
   const j = await geminiJson<{ letter: string }>(
-    `You are Dr. Elena writing a short private end-of-week letter to your client ${s.profile.name || 'your client'}. Warm, specific, plain-spoken, no headers, no bullet lists, 90-130 words, spoken-page tone. Ground every sentence in the real facts given — never invent events. End with one gentle intention for next week. Return JSON {"letter": string}.`,
+    `You are Dr. Elena writing a short private end-of-week letter to your client ${s.profile.name || 'your client'}. Warm, specific, plain-spoken, no headers, no bullet lists, 90-130 words, spoken-page tone. Ground every sentence in the real facts given, never invent events. End with one gentle intention for next week. Return JSON {"letter": string}.`,
     `THIS WEEK'S REAL DATA:\n${facts}`,
   );
   return j.letter;

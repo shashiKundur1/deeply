@@ -129,7 +129,7 @@ export function SessionDetail({ id, onBack }: { id: string; onBack: () => void }
         <div className="card spread">
           <span style={{ fontSize: 14, color: 'var(--text-2)' }}>Mood</span>
           <span style={{ fontWeight: 600 }}>
-            {session.moodPre ?? '—'} → {session.moodPost ?? '—'}
+            {session.moodPre ?? ', '} → {session.moodPost ?? ', '}
             {session.moodPre != null && session.moodPost != null && session.moodPost > session.moodPre && (
               <span style={{ color: 'var(--good)' }}> ↑</span>
             )}

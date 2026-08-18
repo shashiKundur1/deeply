@@ -1,5 +1,5 @@
 /**
- * Notification planner — pure. Decides every notification the app should
+ * Notification planner, pure. Decides every notification the app should
  * have scheduled, from state alone. The thin Capacitor adapter in notify.ts
  * just mirrors this plan onto LocalNotifications.
  */

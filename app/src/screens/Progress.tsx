@@ -29,7 +29,7 @@ function MoodChart({ sessions }: { sessions: { pre?: number; post?: number; star
     <div style={{ position: 'relative' }}>
       {s && (
         <div className="viz-tip" style={{ left: x(sel!), top: y(s.post!) }}>
-          {new Date(s.startedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} · {s.pre ?? '–'} → {s.post}
+          {new Date(s.startedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} · {s.pre ?? ', '} → {s.post}
         </div>
       )}
       <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: 'auto', display: 'block' }}
@@ -55,7 +55,7 @@ function MoodChart({ sessions }: { sessions: { pre?: number; post?: number; star
             stroke="var(--accent)" strokeWidth="2" style={{ transition: 'r 0.15s ease' }} />
         ))}
       </svg>
-      <div style={{ textAlign: 'center', fontSize: 11.5, color: 'var(--text-3)', marginTop: 2 }}>mood after each session — tap a point</div>
+      <div style={{ textAlign: 'center', fontSize: 11.5, color: 'var(--text-3)', marginTop: 2 }}>mood after each session, tap a point</div>
     </div>
   );
 }
@@ -88,7 +88,7 @@ function Heatmap({ grid }: { grid: { key: string; count: number; inFuture: boole
           )))}
         </svg>
       </div>
-      <div style={{ textAlign: 'center', fontSize: 11.5, color: 'var(--text-3)', marginTop: 6 }}>last 12 weeks of practice — tap a day</div>
+      <div style={{ textAlign: 'center', fontSize: 11.5, color: 'var(--text-3)', marginTop: 6 }}>last 12 weeks of practice, tap a day</div>
     </div>
   );
 }
@@ -129,8 +129,7 @@ export default function Progress({ onSettings, onOpenWins }: { onSettings: () =>
     return [...m.entries()].sort((a, b) => b[1] - a[1]);
   }, [done]);
   const wins = useMemo(() => [
-    ...done.flatMap((s) => s.wins),
-    ...state.activityLogs.filter((l) => l.activityId === 'win-log' && l.note).map((l) => (l.note ?? '').split('\n').slice(1).join(' ').trim()),
+    ...done.flatMap((s) => s.wins), ...state.activityLogs.filter((l) => l.activityId === 'win-log' && l.note).map((l) => (l.note ?? '').split('\n').slice(1).join(' ').trim()),
   ].filter(Boolean), [done, state.activityLogs]);
 
   const wk = weekKey();
@@ -144,7 +143,7 @@ export default function Progress({ onSettings, onOpenWins }: { onSettings: () =>
       addLetter({ weekKey: wk, text, createdAt: Date.now() });
       setLetter(text);
     } catch {
-      setLetter("I couldn't finish this week's letter just now — try again in a moment.");
+      setLetter("I couldn't finish this week's letter just now, try again in a moment.");
     } finally {
       setBusy(false);
     }
@@ -217,7 +216,7 @@ export default function Progress({ onSettings, onOpenWins }: { onSettings: () =>
           <div className="stack" style={{ gap: 14 }}>
             <h2 style={{ fontSize: 20, textAlign: 'center' }}>This week</h2>
             <div style={{ fontSize: 15, lineHeight: 1.7, color: 'var(--text-2)', whiteSpace: 'pre-wrap' }}>{letter}</div>
-            <div style={{ textAlign: 'right', fontFamily: 'var(--font-display)', fontSize: 15 }}>— Dr. Elena</div>
+            <div style={{ textAlign: 'right', fontFamily: 'var(--font-display)', fontSize: 15 }}>, Dr. Elena</div>
             <button className="btn btn-primary" onClick={() => setLetter(null)}>Close</button>
           </div>
         </Sheet>

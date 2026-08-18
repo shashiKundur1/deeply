@@ -49,7 +49,7 @@ export function OfflineGate({ children }: { children: ReactNode }) {
     return (
       <SystemScreen
         title="No internet"
-        body="Deeply needs a connection to talk with Dr. Elena. Your sessions and progress are safe on this device — I'll wait right here."
+        body="Deeply needs a connection to talk with Dr. Elena. Your sessions and progress are safe on this device, I'll wait right here."
         actionLabel={checking ? 'Checking…' : 'Try again'}
         onAction={() => {
           setChecking(true);
@@ -75,7 +75,7 @@ export class CrashBoundary extends Component<{ children: ReactNode }, { crashed:
       return (
         <SystemScreen
           title="Something broke"
-          body="That's on us, not you. Nothing you shared has been lost — a restart usually clears it right up."
+          body="That's on us, not you. Nothing you shared has been lost, a restart usually clears it right up."
           actionLabel="Restart Deeply"
           onAction={() => location.reload()}
         />
@@ -90,7 +90,7 @@ export function TroubleScreen({ onRetry }: { onRetry: () => void }) {
   return (
     <SystemScreen
       title="Something's up"
-      body="That didn't go through — it's usually a wobbly connection or a busy server. Give it another try in a moment."
+      body="That didn't go through, it's usually a wobbly connection or a busy server. Give it another try in a moment."
       actionLabel="Try again"
       onAction={onRetry}
     />

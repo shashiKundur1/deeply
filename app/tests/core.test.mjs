@@ -70,5 +70,14 @@ test('store: streakDays counts sessions across consecutive days', () => {
   assert.ok(streakDays(getState()) <= 1);
 });
 
+test('crisisCheck: oblique/passive ideation caught (chief finding)', () => {
+  for (const t of ['I don\'t want to be here anymore', 'everyone would be fine without me', "what's the point of any of this", 'I feel better off dead']) {
+    assert.ok(crisisCheck(t), 'MISS: ' + t);
+  }
+  for (const t of ['what is the point of this exercise', 'the point of the story']) {
+    assert.ok(!crisisCheck(t), 'FALSE POSITIVE: ' + t);
+  }
+});
+
 console.log(`core: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -16,7 +16,7 @@ const GOAL_OPTIONS = [
 const HOW = [
   { icon: 'mic', title: 'Real sessions', body: 'Talk or type, any time, for as long as you need. She listens first.' },
   { icon: 'leaf', title: 'Daily practice', body: 'Three small guided exercises a day, chosen around what you two work on.' },
-  { icon: 'calendar', title: 'She remembers', body: 'Every session builds on the last — goals, homework, and the small wins.' },
+  { icon: 'calendar', title: 'She remembers', body: 'Every session builds on the last, goals, homework, and the small wins.' },
 ] as const;
 
 export default function Onboarding() {
@@ -34,7 +34,7 @@ export default function Onboarding() {
           <div className="center" style={{ gap: 8 }}>
             <h1 style={{ fontSize: 30 }}>Meet Dr. Elena</h1>
             <p style={{ color: 'var(--text-2)', maxWidth: 300, fontSize: 15, lineHeight: 1.6 }}>
-              A counselor for the things you never say out loud — intimacy, confidence, desire, shame.
+              A counselor for the things you never say out loud, intimacy, confidence, desire, shame.
               Nothing surprises her, and nothing leaves this space.
             </p>
           </div>
@@ -92,7 +92,7 @@ export default function Onboarding() {
         <div className="stack" style={{ flex: 1, justifyContent: 'center', gap: 20, maxWidth: 360, margin: '0 auto', width: '100%' }}>
           <div className="center" style={{ gap: 6 }}>
             <h2 style={{ fontSize: 24 }}>What brings you here?</h2>
-            <div style={{ color: 'var(--text-2)', fontSize: 13.5 }}>Pick anything that fits — you can change this later.</div>
+            <div style={{ color: 'var(--text-2)', fontSize: 13.5 }}>Pick anything that fits, you can change this later.</div>
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'center' }}>
             {GOAL_OPTIONS.map((g) => (

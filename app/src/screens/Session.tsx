@@ -16,6 +16,16 @@ import portrait from '../assets/elena.jpg';
 
 type Phase = 'moodPre' | 'live' | 'moodPost' | 'wrapping' | 'done';
 
+/** Render text with 10-digit helpline numbers as tap-to-dial links. */
+function withDialLinks(text: string) {
+  const parts = text.split(/(\b\d{10}\b)/g);
+  return parts.map((p, i) =>
+    /^\d{10}$/.test(p)
+      ? <a key={i} href={`tel:${p}`} style={{ color: 'var(--accent)', fontWeight: 600, textDecoration: 'underline' }}>{p}</a>
+      : <span key={i}>{p}</span>,
+  );
+}
+
 const stateLabel: Record<TalkState, string> = {
   idle: '',
   listening: 'Listening…',
@@ -141,7 +151,7 @@ export default function SessionScreen({ onExit, resume }: { onExit: () => void; 
       if (sttRef.current === stt) sttRef.current = null;
       stt.stop();
       setMicOn(false);
-      setToast('Microphone unavailable — you can type instead.');
+      setToast('Microphone unavailable, you can type instead.');
     }
   };
 
@@ -249,7 +259,7 @@ export default function SessionScreen({ onExit, resume }: { onExit: () => void; 
         }}
       >
         {session.messages.map((m, i) => (
-          <div key={i} className={`msg ${m.role === 'user' ? 'user' : 'elena'}`}>{m.text}</div>
+          <div key={i} className={`msg ${m.role === 'user' ? 'user' : 'elena'}`}>{withDialLinks(m.text)}</div>
         ))}
         {liveReply && <div className="msg elena">{liveReply}</div>}
         {interim && <div className="msg user interim">{interim}</div>}
@@ -297,7 +307,7 @@ export default function SessionScreen({ onExit, resume }: { onExit: () => void; 
               <div style={{ color: 'var(--text-2)', fontSize: 14 }}>How are you feeling right now?</div>
             </div>
             <MoodScale onPick={begin} />
-            <div style={{ textAlign: 'center', color: 'var(--text-3)', fontSize: 12 }}>1 — really low&ensp;·&ensp;10 — really good</div>
+            <div style={{ textAlign: 'center', color: 'var(--text-3)', fontSize: 12 }}>1, really low&ensp;·&ensp;10, really good</div>
           </div>
         </Sheet>
       )}

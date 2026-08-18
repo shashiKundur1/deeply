@@ -1,5 +1,5 @@
 /**
- * Daily practice activities — pure logic, no DOM/Capacitor.
+ * Daily practice activities, pure logic, no DOM/Capacitor.
  * Interactive guided exercises drawn from the clinical technique playbook.
  */
 
@@ -31,14 +31,14 @@ export const ACTIVITIES: ActivityDef[] = [
   },
   {
     id: 'grounding',
-    whyItHelps: "Anxiety pulls you into your head. Walking the senses brings attention back to the room — the same skill that interrupts spectatoring.",
+    whyItHelps: "Anxiety pulls you into your head. Walking the senses brings attention back to the room, the same skill that interrupts spectatoring.",
     title: '5-4-3-2-1 grounding',
     minutes: 2,
     kind: 'steps',
     blurb: 'Come back to the room through your senses.',
     steps: [
       'Name five things you can see. Take your time with each one.',
-      'Notice four things you can feel — your feet, the chair, fabric, air.',
+      'Notice four things you can feel, your feet, the chair, fabric, air.',
       'Listen for three separate sounds around you.',
       'Find two things you can smell, or two smells you like remembering.',
       'One thing you can taste. Then one slow breath.',
@@ -71,7 +71,7 @@ export const ACTIVITIES: ActivityDef[] = [
       'What happened? One sentence about the situation.',
       'What went through your mind right then?',
       'What does that thought make you feel, zero to ten?',
-      'What is the evidence for it? And honestly — against it?',
+      'What is the evidence for it? And honestly, against it?',
       'Write the fairer, more balanced version of the thought.',
     ],
     topics: ['performance anxiety', 'shame', 'confidence'],
@@ -84,7 +84,7 @@ export const ACTIVITIES: ActivityDef[] = [
     kind: 'journal',
     blurb: 'Track when any flicker of desire or closeness showed up.',
     prompts: [
-      'When today did you feel any pull toward closeness or desire — even a flicker?',
+      'When today did you feel any pull toward closeness or desire, even a flicker?',
       'What was happening around you at the time? What helped it show up?',
     ],
     topics: ['desire', 'intimacy'],
@@ -112,12 +112,12 @@ export const ACTIVITIES: ActivityDef[] = [
   },
   {
     id: 'affection-window',
-    whyItHelps: "Touch with sex explicitly off the table removes performance pressure — the first stage of sensate focus used by sex therapists.",
+    whyItHelps: "Touch with sex explicitly off the table removes performance pressure, the first stage of sensate focus used by sex therapists.",
     title: 'Non-demand affection',
     minutes: 10,
     kind: 'timed',
     blurb: 'Ten minutes of closeness with sex explicitly off the table.',
-    phases: [['Just be close — no goal, no script. Notice warmth and texture.', 600]],
+    phases: [['Just be close, no goal, no script. Notice warmth and texture.', 600]],
     topics: ['performance anxiety', 'intimacy', 'desire'],
   },
   {

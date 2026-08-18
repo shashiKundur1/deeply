@@ -23,8 +23,8 @@ function Ring({ done, total, size = 52 }: { done: number; total: number; size?: 
       />
       <defs>
         <linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#F5A76C" />
-          <stop offset="100%" stopColor="#EF798A" />
+          <stop offset="0%" stopColor="var(--accent)" />
+          <stop offset="100%" stopColor="var(--accent-2)" />
         </linearGradient>
       </defs>
     </svg>
@@ -52,19 +52,27 @@ export default function Practice({ onSettings, onOpen }: { onSettings: () => voi
     return (
       <button
         className="card row"
-        style={{ gap: 14, padding: 14, textAlign: 'left', opacity: done ? 0.65 : 1, width: '100%' }}
+        style={{ gap: 14, padding: 16, textAlign: 'left', opacity: done ? 0.72 : 1, width: '100%', alignItems: 'flex-start' }}
         onClick={() => onOpen(a.id)}
       >
         {img ? (
-          <img src={img} alt="" style={{ width: 52, height: 52, borderRadius: 14, objectFit: 'cover' }} />
+          <img src={img} alt="" style={{ width: 54, height: 54, minWidth: 54, borderRadius: 15, objectFit: 'cover', marginTop: 1 }} />
         ) : (
-          <div style={{ width: 52, height: 52, borderRadius: 14, background: 'var(--accent-soft)' }} />
+          <div style={{ width: 54, height: 54, minWidth: 54, borderRadius: 15, background: 'var(--accent-soft)' }} />
         )}
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontWeight: 600, fontSize: 14.5 }}>{a.title}</div>
-          <div style={{ color: 'var(--text-3)', fontSize: 12.5, marginTop: 2 }}>{a.minutes} min · {a.blurb}</div>
+          <div className="row" style={{ gap: 7 }}>
+            <span style={{ fontWeight: 600, fontSize: 15 }}>{a.title}</span>
+            {done && (
+              <span style={{ color: 'var(--good)', fontSize: 13, lineHeight: 1 }} aria-label="done today">✓</span>
+            )}
+          </div>
+          <div style={{ color: 'var(--text-3)', fontSize: 12.5, marginTop: 3 }}>
+            {a.minutes} min · {a.kind === 'timed' ? 'guided timer' : a.kind === 'steps' ? 'step by step' : 'journal'}
+          </div>
+          <div style={{ color: 'var(--text-2)', fontSize: 13, marginTop: 5, lineHeight: 1.45 }}>{a.blurb}</div>
         </div>
-        <div className={`task-check${done ? ' done' : ''}`}>{done && <Icon name="check" size={14} />}</div>
+        <Icon name="chevR" size={17} />
       </button>
     );
   };

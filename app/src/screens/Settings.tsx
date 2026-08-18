@@ -6,22 +6,28 @@ import { VOICES } from '../lib/env';
 import { Icon } from '../components/ui';
 import portrait from '../assets/elena.jpg';
 
-function Toggle({ on, onFlip }: { on: boolean; onFlip: () => void }) {
+function Toggle({ on, onFlip, label }: { on: boolean; onFlip: () => void; label: string }) {
   return (
     <button
       role="switch"
       aria-checked={on}
+      aria-label={label}
       onClick={onFlip}
       style={{
-        width: 46, height: 27, minWidth: 46, borderRadius: 14, position: 'relative', transition: 'background 0.2s ease',
-        background: on ? 'var(--accent)' : 'var(--bg-high)',
-        border: '1px solid var(--line)',
+        width: 46, height: 44, minWidth: 46, position: 'relative', background: 'none', border: 'none',
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
       }}
     >
       <span style={{
-        position: 'absolute', top: 2.5, left: on ? 21 : 3,
-        width: 20, height: 20, borderRadius: 10, background: '#fff', transition: 'left 0.2s ease',
-      }} />
+        width: 46, height: 27, borderRadius: 'var(--r-full)', position: 'relative', display: 'block',
+        background: on ? 'var(--accent)' : 'var(--bg-high)',
+        border: '1px solid var(--line)', transition: 'background 0.2s ease',
+      }}>
+        <span style={{
+          position: 'absolute', top: 2.5, left: on ? 21 : 3,
+          width: 20, height: 20, borderRadius: 'var(--r-full)', background: '#fff', transition: 'left 0.2s ease',
+        }} />
+      </span>
     </button>
   );
 }
@@ -59,7 +65,7 @@ export default function Settings({ onBack }: { onBack: () => void }) {
 
       <div className="stack" style={{ gap: 10 }}>
         <div className="label">Theme</div>
-        <div className="row" style={{ gap: 8 }}>
+        <div className="row" style={{ gap: 8 }} role="radiogroup" aria-label="Theme">
           {([
             ['dawn', '#faf6f0', '#d4704b'],
             ['sage', '#f2f5f0', '#497a5e'],
@@ -69,7 +75,9 @@ export default function Settings({ onBack }: { onBack: () => void }) {
             <button
               key={id}
               onClick={() => updateProfile({ theme: id })}
-              aria-label={id}
+              role="radio"
+              aria-checked={profile.theme === id}
+              aria-label={`${id} theme`}
               style={{
                 flex: 1, height: 58, borderRadius: 14, background: bg,
                 border: profile.theme === id ? `2px solid ${dot}` : '1px solid var(--line-strong)',
@@ -85,12 +93,14 @@ export default function Settings({ onBack }: { onBack: () => void }) {
 
       <div className="stack" style={{ gap: 10 }}>
         <div className="label">Her voice</div>
-        <div className="stack" style={{ gap: 8 }}>
+        <div className="stack" style={{ gap: 8 }} role="radiogroup" aria-label="Counselor voice">
           {VOICES.map((v) => (
             <button
               key={v.id}
               className="card spread"
-              style={{ padding: 14, borderColor: profile.voiceId === v.id ? 'rgba(240,154,118,0.5)' : undefined, textAlign: 'left' }}
+              style={{ padding: 14, borderColor: profile.voiceId === v.id ? 'var(--accent)' : undefined, textAlign: 'left' }}
+              role="radio"
+              aria-checked={profile.voiceId === v.id}
               onClick={() => updateProfile({ voiceId: v.id })}
             >
               <span style={{ fontSize: 14.5, fontWeight: profile.voiceId === v.id ? 600 : 400 }}>{v.name}</span>
@@ -105,7 +115,7 @@ export default function Settings({ onBack }: { onBack: () => void }) {
           <div style={{ fontWeight: 600, fontSize: 14.5 }}>Speak replies aloud</div>
           <div style={{ color: 'var(--text-3)', fontSize: 12.5, marginTop: 2 }}>Turn off for silent, text-only sessions</div>
         </div>
-        <Toggle on={profile.speakReplies} onFlip={() => updateProfile({ speakReplies: !profile.speakReplies })} />
+        <Toggle label="Speak replies aloud" on={profile.speakReplies} onFlip={() => updateProfile({ speakReplies: !profile.speakReplies })} />
       </div>
 
       <div className="card spread">
@@ -113,7 +123,7 @@ export default function Settings({ onBack }: { onBack: () => void }) {
           <div style={{ fontWeight: 600, fontSize: 14.5 }}>Gentle sounds</div>
           <div style={{ color: 'var(--text-3)', fontSize: 12.5, marginTop: 2 }}>Soft chimes for sessions and practice</div>
         </div>
-        <Toggle on={profile.sounds} onFlip={() => updateProfile({ sounds: !profile.sounds })} />
+        <Toggle label="Gentle sounds" on={profile.sounds} onFlip={() => updateProfile({ sounds: !profile.sounds })} />
       </div>
 
       <div className="card stack" style={{ gap: 12 }}>
@@ -123,6 +133,7 @@ export default function Settings({ onBack }: { onBack: () => void }) {
             <div style={{ color: 'var(--text-3)', fontSize: 12.5, marginTop: 2 }}>A gentle nudge for your three exercises</div>
           </div>
           <Toggle
+            label="Daily practice reminder"
             on={reminder.enabled}
             onFlip={() => { setPracticeReminder({ enabled: !reminder.enabled }); void syncNotifications(); }}
           />
@@ -144,7 +155,7 @@ export default function Settings({ onBack }: { onBack: () => void }) {
       <div className="card stack" style={{ gap: 6 }}>
         <div style={{ fontWeight: 600, fontSize: 14 }}>About Deeply</div>
         <p style={{ color: 'var(--text-3)', fontSize: 12.5, lineHeight: 1.6 }}>
-          Deeply is a private wellness companion — not a licensed therapist or medical provider, and not a substitute
+          Deeply is a private wellness companion, not a licensed therapist or medical provider, and not a substitute
           for professional care. Everything you share stays on this device and in your private memory store.
           If you're in crisis: iCall 9152987821 · AASRA 9820466726 · emergency services.
         </p>

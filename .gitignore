@@ -5,3 +5,4 @@ android/.gradle/
 .env
 app/.env.local
 tests/dist/
+private/

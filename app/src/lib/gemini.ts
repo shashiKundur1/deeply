@@ -19,7 +19,8 @@ function body(opts: StreamOpts) {
     systemInstruction: { parts: [{ text: opts.system }] },
     generationConfig: {
       temperature: opts.temperature ?? 0.85,
-      thinkingConfig: { thinkingBudget: 0 },
+      // dynamic thinking: sharper clinical reasoning for ~0.6s more latency
+      thinkingConfig: { thinkingBudget: -1 },
     },
   });
 }

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 
 const paths: Record<string, ReactNode> = {
   home: <path d="M3 10.5 12 3l9 7.5M5 9.5V21h5v-6h4v6h5V9.5" />,
@@ -57,10 +57,28 @@ export function Icon({ name, size = 22 }: { name: keyof typeof paths | string; s
   );
 }
 
-export function Sheet({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+export function Sheet({ onClose, children, label = 'Dialog' }: {
+  onClose: () => void;
+  children: ReactNode;
+  label?: string;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    ref.current?.focus();
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
   return (
     <div className="sheet-veil" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="sheet">
+      <div
+        className="sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-label={label}
+        tabIndex={-1}
+        ref={ref}
+      >
         <div className="sheet-grab" />
         {children}
       </div>
@@ -70,9 +88,16 @@ export function Sheet({ onClose, children }: { onClose: () => void; children: Re
 
 export function MoodScale({ value, onPick }: { value?: number; onPick: (n: number) => void }) {
   return (
-    <div className="mood-scale">
+    <div className="mood-scale" role="radiogroup" aria-label="Mood, one to ten">
       {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
-        <button key={n} className={`mood-n${value === n ? ' on' : ''}`} onClick={() => onPick(n)}>
+        <button
+          key={n}
+          className={`mood-n${value === n ? ' on' : ''}`}
+          role="radio"
+          aria-checked={value === n}
+          aria-label={`${n} out of 10`}
+          onClick={() => onPick(n)}
+        >
           {n}
         </button>
       ))}

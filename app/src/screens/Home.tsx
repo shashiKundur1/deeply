@@ -69,7 +69,7 @@ export default function Home({ onTalk, onNew, onPractice, onSettings, onOpenSess
             <div>
               <div className="t-title">Resume your session</div>
               <div style={{ color: 'var(--text-3)', fontSize: 12.5, marginTop: 2 }}>
-                You left mid-conversation — Dr. Elena kept her notes.
+                You left mid-conversation, Dr. Elena kept her notes.
               </div>
             </div>
           </div>
