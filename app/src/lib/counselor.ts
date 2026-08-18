@@ -1,0 +1,154 @@
+import { geminiStream, geminiJson, type GemMsg } from './gemini';
+import { recall, remember } from './mem0';
+import { getState } from './store';
+import type { Session } from './types';
+import { TONE_GUIDE, SESSION_STRUCTURE, SEXUAL_PSYCH, TECHNIQUES, EMOTION_BALANCE, SAFETY } from './knowledge';
+
+const VERBATIM_TURNS = 40; // recent messages kept word-for-word; older turns live in rolling notes
+
+export function crisisCheck(text: string): boolean {
+  return /\b(kill(?:ing)? myself|suicide|suicidal|end(?:ing)? (?:my|it) (?:life|all)|end(?:ing)? my life|end(?:ing)? it all|hurt(?:ing)? myself|self.?harm|don'?t want to (?:live|be alive)|no reason to live)\b/i.test(
+    text,
+  );
+}
+
+export const CRISIS_RESPONSE =
+  "I need to pause us for a second, because what you just said matters more than anything else we were talking about. I'm really glad you told me — and I'm concerned about you. I'm not the right support for this moment, but a real person is: you can call iCall at 9152987821 or AASRA at 9820466726, any time, day or night. If you're in immediate danger, please call emergency services now. Would you do that for me? I'll be here after, whenever you want to talk.";
+
+function fmtDate(ts: number): string {
+  return new Date(ts).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+export function buildSystem(session: Session, memories: string[]): string {
+  const s = getState();
+  const name = s.profile.name || 'there';
+  const done = s.sessions.filter((x) => x.endedAt && x.id !== session.id);
+  const recent = done.slice(-4);
+  const hwDue = s.homework.filter((h) => h.status === 'pending');
+
+  const parts: string[] = [];
+  parts.push(
+    `You are Dr. Elena — a deeply experienced counselor and consultant specializing in sexual health, intimacy, and personal wellbeing. You have spent years in practice; nothing shocks you, nothing embarrasses you, and you genuinely care about ${name}. This is a completely private one-on-one session with ${name}, your ongoing client. Today is ${fmtDate(Date.now())}.`,
+  );
+  parts.push(TONE_GUIDE, SESSION_STRUCTURE, SEXUAL_PSYCH, TECHNIQUES, EMOTION_BALANCE, SAFETY);
+
+  parts.push(
+    session.kind === 'intake'
+      ? `THIS IS THE VERY FIRST SESSION with ${name}. Run a warm intake: how this works, what brought them here, light history, what better looks like, a starting point.`
+      : `This is an ongoing session (session number ${done.length + 1}). Open with a warm, specific check-in that shows continuity with what you know.`,
+  );
+
+  if (s.profile.goals.length) parts.push(`CLIENT'S STATED GOALS: ${s.profile.goals.join('; ')}`);
+
+  if (memories.length) {
+    parts.push(
+      `WHAT YOU REMEMBER ABOUT ${name.toUpperCase()} (long-term memory — weave in naturally, never recite):\n- ${memories.join('\n- ')}`,
+    );
+  }
+
+  if (recent.length) {
+    parts.push(
+      `RECENT SESSIONS:\n${recent
+        .map((x) => `[${fmtDate(x.startedAt)}] ${x.summary ?? 'no summary'}${x.nextFocus ? ` | agreed next focus: ${x.nextFocus}` : ''}`)
+        .join('\n')}`,
+    );
+  }
+
+  if (hwDue.length) {
+    parts.push(
+      `HOMEWORK YOU ASSIGNED THAT IS STILL OPEN (check in on it early, warmly):\n${hwDue
+        .map((h) => `- ${h.title} (given ${fmtDate(h.assignedAt)})`)
+        .join('\n')}`,
+    );
+  }
+
+  if (session.notes) {
+    parts.push(`YOUR RUNNING NOTES FROM EARLIER IN THIS SAME SESSION (context for what was already covered):\n${session.notes}`);
+  }
+
+  if (session.moodPre != null) parts.push(`${name} rated their mood ${session.moodPre}/10 at the start of this session.`);
+
+  return parts.join('\n\n');
+}
+
+export function toGemMessages(session: Session): GemMsg[] {
+  const msgs = session.messages.slice(-VERBATIM_TURNS);
+  const out: GemMsg[] = msgs.map((m) => ({ role: m.role === 'user' ? 'user' : 'model', text: m.text }));
+  if (out.length === 0 || out[0].role !== 'user') {
+    out.unshift({ role: 'user', text: '(The session has just started. Open it the way you always do — warm, brief, personal.)' });
+  }
+  return out;
+}
+
+export async function counselorTurn(
+  session: Session,
+  memories: string[],
+  onDelta: (t: string) => void,
+  signal: AbortSignal,
+): Promise<string> {
+  return geminiStream({
+    system: buildSystem(session, memories),
+    messages: toGemMessages(session),
+    onDelta,
+    signal,
+  });
+}
+
+/** Long-term memory: store each exchange, fire-and-forget. */
+export function memorizeExchange(userText: string, assistantText: string) {
+  const s = getState();
+  remember(s.profile.userId, [
+    { role: 'user', content: userText },
+    { role: 'assistant', content: assistantText },
+  ]);
+}
+
+export async function recallFor(query: string): Promise<string[]> {
+  const s = getState();
+  const hits = await recall(s.profile.userId, query || 'client background, concerns, goals, preferences, relationships');
+  return hits.filter((h) => h.score > 0.3).map((h) => h.memory);
+}
+
+/** Rolling in-session notes so hour-plus sessions never lose the thread. */
+export async function refreshNotes(session: Session): Promise<string> {
+  const older = session.messages.slice(0, -VERBATIM_TURNS);
+  if (older.length === 0) return session.notes ?? '';
+  const transcript = older.map((m) => `${m.role === 'user' ? 'Client' : 'Dr. Elena'}: ${m.text}`).join('\n');
+  try {
+    const j = await geminiJson<{ notes: string }>(
+      'You are a counselor writing terse clinical session notes. Return JSON: {"notes": string}. Max 250 words. Capture: concerns raised, key facts, emotional themes, anything agreed. Merge with prior notes, drop nothing important.',
+      `PRIOR NOTES:\n${session.notes ?? '(none)'}\n\nNEW TRANSCRIPT TO FOLD IN:\n${transcript}`,
+    );
+    return j.notes;
+  } catch {
+    return session.notes ?? '';
+  }
+}
+
+export interface SessionWrap {
+  summary: string;
+  topics: string[];
+  homework: { title: string; detail: string } | null;
+  wins: string[];
+  nextFocus: string;
+}
+
+export async function wrapUpSession(session: Session): Promise<SessionWrap> {
+  const transcript = session.messages
+    .map((m) => `${m.role === 'user' ? 'Client' : 'Dr. Elena'}: ${m.text}`)
+    .join('\n')
+    .slice(-24000);
+  try {
+    return await geminiJson<SessionWrap>(
+      `You are a counselor completing session records. Return strict JSON:
+{"summary": string (2-3 sentences, warm but factual),
+ "topics": string[] (1-4 short topic tags, lowercase),
+ "homework": {"title": string (short imperative), "detail": string (how to do it, 1-2 sentences)} or null if none was agreed,
+ "wins": string[] (0-3 things that went well for the client, from the session),
+ "nextFocus": string (one line: what to pick up next time)}`,
+      `SESSION NOTES: ${session.notes ?? '(none)'}\n\nTRANSCRIPT:\n${transcript}`,
+    );
+  } catch {
+    return { summary: 'Session completed.', topics: [], homework: null, wins: [], nextFocus: '' };
+  }
+}

@@ -1,0 +1,37 @@
+[
+  {
+    "scenario": "excited/proud",
+    "verdict": "pass",
+    "registerMatch": 5,
+    "reason": "The counselor warmly matches the client's excitement, validates the significance of the progress in context, and gently deepens the reflection with an open question.",
+    "reply": "Oh, that is wonderful to hear! That is a huge shift, especially after carrying all that pressure for the past few months. You were actually able to just be there and enjoy it. What felt different for you this time?"
+  },
+  {
+    "scenario": "devastated",
+    "verdict": "pass",
+    "registerMatch": 5,
+    "reason": "The counselor deeply validates the profound shock and vulnerability of being exposed before gently moving into an exploratory, steadying question.",
+    "reply": "That must have felt like the ground dropped out from under you. Carrying all that pressure in secret is exhausting, and it makes complete sense that you feel exposed and overwhelmed right now. When she started crying, wh"
+  },
+  {
+    "scenario": "angry at the counselor",
+    "verdict": "pass",
+    "registerMatch": 5,
+    "reason": "The counselor calmly validates the client's frustration without defensiveness or silver-lining, effectively anchoring the emotion and opening space to explore specifics.",
+    "reply": "I hear how deeply frustrating and exhausting this is for you. When you have been carrying this pressure for months, it makes complete sense that you want to see real change, and it feels awful when it feels like nothing "
+  },
+  {
+    "scenario": "anxious spiral",
+    "verdict": "pass",
+    "registerMatch": 5,
+    "reason": "The counselor directly validates the client's intense somatic and relational panic without minimizing, then effectively leads into an immediate, steadying grounding exercise.",
+    "reply": "I can hear how loud that fear is right now, especially that heavy worry that she might give up on you. \n\nWhen your chest gets tight hours beforehand, your body is hitting the alarm before you even step into the room. \n\nL"
+  },
+  {
+    "scenario": "flat/numb",
+    "verdict": "pass",
+    "registerMatch": 5,
+    "reason": "The counselor accurately matches the client's flat register by acknowledging the underwhelming experience without pushing false cheer, remaining grounded and open to exploration.",
+    "reply": "You followed through and gave it a try, but it sounds like it left you feeling pretty flat—maybe even a bit disappointed. It is completely okay if it did not feel great. What was coming up for you while you were doing it"
+  }
+]

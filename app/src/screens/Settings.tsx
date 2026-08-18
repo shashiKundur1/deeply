@@ -1,0 +1,154 @@
+import { useEffect } from 'react';
+import { useStore, updateProfile, setPracticeReminder } from '../lib/store';
+import { pushBack } from '../lib/backnav';
+import { syncNotifications } from '../lib/notify';
+import { VOICES } from '../lib/env';
+import { Icon } from '../components/ui';
+import portrait from '../assets/elena.jpg';
+
+function Toggle({ on, onFlip }: { on: boolean; onFlip: () => void }) {
+  return (
+    <button
+      role="switch"
+      aria-checked={on}
+      onClick={onFlip}
+      style={{
+        width: 46, height: 27, minWidth: 46, borderRadius: 14, position: 'relative', transition: 'background 0.2s ease',
+        background: on ? 'var(--accent)' : 'var(--bg-high)',
+        border: '1px solid var(--line)',
+      }}
+    >
+      <span style={{
+        position: 'absolute', top: 2.5, left: on ? 21 : 3,
+        width: 20, height: 20, borderRadius: 10, background: '#fff', transition: 'left 0.2s ease',
+      }} />
+    </button>
+  );
+}
+
+export default function Settings({ onBack }: { onBack: () => void }) {
+  const profile = useStore((s) => s.profile);
+  const reminder = useStore((s) => s.practiceReminder);
+  useEffect(() => pushBack(onBack), [onBack]);
+
+  return (
+    <div className="screen fade-in stack" style={{ gap: 18 }}>
+      <div className="row" style={{ gap: 4 }}>
+        <button className="icon-btn" onClick={onBack} aria-label="Back" style={{ marginLeft: -12 }}>
+          <Icon name="chevL" />
+        </button>
+        <h1 style={{ fontSize: 24 }}>Settings</h1>
+      </div>
+
+      <div className="card row" style={{ gap: 14 }}>
+        <img src={portrait} alt="" style={{ width: 46, height: 46, borderRadius: 999, objectFit: 'cover' }} />
+        <div>
+          <div style={{ fontWeight: 600 }}>Dr. Elena</div>
+          <div style={{ color: 'var(--text-3)', fontSize: 12.5 }}>Your counselor · always private</div>
+        </div>
+      </div>
+
+      <div className="stack" style={{ gap: 10 }}>
+        <div className="label">Your name</div>
+        <input
+          className="field"
+          value={profile.name}
+          onChange={(e) => updateProfile({ name: e.target.value })}
+        />
+      </div>
+
+      <div className="stack" style={{ gap: 10 }}>
+        <div className="label">Theme</div>
+        <div className="row" style={{ gap: 8 }}>
+          {([
+            ['dawn', '#faf6f0', '#d4704b'],
+            ['sage', '#f2f5f0', '#497a5e'],
+            ['dusk', '#211c18', '#e08b5d'],
+            ['midnight', '#131417', '#7f9bd1'],
+          ] as const).map(([id, bg, dot]) => (
+            <button
+              key={id}
+              onClick={() => updateProfile({ theme: id })}
+              aria-label={id}
+              style={{
+                flex: 1, height: 58, borderRadius: 14, background: bg,
+                border: profile.theme === id ? `2px solid ${dot}` : '1px solid var(--line-strong)',
+                display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 5,
+              }}
+            >
+              <span style={{ width: 16, height: 16, borderRadius: 8, background: dot }} />
+              <span style={{ fontSize: 10.5, fontWeight: 600, color: bg === '#211c18' || bg === '#131417' ? '#eee' : '#444', textTransform: 'capitalize' }}>{id}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="stack" style={{ gap: 10 }}>
+        <div className="label">Her voice</div>
+        <div className="stack" style={{ gap: 8 }}>
+          {VOICES.map((v) => (
+            <button
+              key={v.id}
+              className="card spread"
+              style={{ padding: 14, borderColor: profile.voiceId === v.id ? 'rgba(240,154,118,0.5)' : undefined, textAlign: 'left' }}
+              onClick={() => updateProfile({ voiceId: v.id })}
+            >
+              <span style={{ fontSize: 14.5, fontWeight: profile.voiceId === v.id ? 600 : 400 }}>{v.name}</span>
+              {profile.voiceId === v.id && <span style={{ color: 'var(--accent)', fontSize: 13 }}>✓</span>}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="card spread">
+        <div>
+          <div style={{ fontWeight: 600, fontSize: 14.5 }}>Speak replies aloud</div>
+          <div style={{ color: 'var(--text-3)', fontSize: 12.5, marginTop: 2 }}>Turn off for silent, text-only sessions</div>
+        </div>
+        <Toggle on={profile.speakReplies} onFlip={() => updateProfile({ speakReplies: !profile.speakReplies })} />
+      </div>
+
+      <div className="card spread">
+        <div>
+          <div style={{ fontWeight: 600, fontSize: 14.5 }}>Gentle sounds</div>
+          <div style={{ color: 'var(--text-3)', fontSize: 12.5, marginTop: 2 }}>Soft chimes for sessions and practice</div>
+        </div>
+        <Toggle on={profile.sounds} onFlip={() => updateProfile({ sounds: !profile.sounds })} />
+      </div>
+
+      <div className="card stack" style={{ gap: 12 }}>
+        <div className="spread">
+          <div>
+            <div style={{ fontWeight: 600, fontSize: 14.5 }}>Daily practice reminder</div>
+            <div style={{ color: 'var(--text-3)', fontSize: 12.5, marginTop: 2 }}>A gentle nudge for your three exercises</div>
+          </div>
+          <Toggle
+            on={reminder.enabled}
+            onFlip={() => { setPracticeReminder({ enabled: !reminder.enabled }); void syncNotifications(); }}
+          />
+        </div>
+        {reminder.enabled && (
+          <input
+            type="time"
+            className="field"
+            style={{ maxWidth: 140, textAlign: 'center' }}
+            value={`${String(reminder.hour).padStart(2, '0')}:${String(reminder.minute).padStart(2, '0')}`}
+            onChange={(e) => {
+              const [h, m] = e.target.value.split(':').map(Number);
+              if (!Number.isNaN(h)) { setPracticeReminder({ hour: h, minute: m }); void syncNotifications(); }
+            }}
+          />
+        )}
+      </div>
+
+      <div className="card stack" style={{ gap: 6 }}>
+        <div style={{ fontWeight: 600, fontSize: 14 }}>About Deeply</div>
+        <p style={{ color: 'var(--text-3)', fontSize: 12.5, lineHeight: 1.6 }}>
+          Deeply is a private wellness companion — not a licensed therapist or medical provider, and not a substitute
+          for professional care. Everything you share stays on this device and in your private memory store.
+          If you're in crisis: iCall 9152987821 · AASRA 9820466726 · emergency services.
+        </p>
+      </div>
+    </div>
+  );
+}
