@@ -58,6 +58,7 @@ export class SessionEngine {
   private pending = '';
   private liveReply = '';
   private ended = false;
+  private notesAt = 0;
 
   constructor(opts: {
     session: Session;
@@ -199,17 +200,21 @@ export class SessionEngine {
 
   private async speakText(text: string) {
     if (!this.speakEnabled() || !this.speaker) return;
+    const myTurn = ++this.turn;
     this.busy = true;
+    this.setState('speaking'); // before any await, so barge-in works from the first moment
     try {
       await this.speaker.beginUtterance();
-      await this.speaker.say(text, true);
-      this.setState('speaking');
+      // space digit runs so TTS reads phone numbers digit-by-digit
+      await this.speaker.say(text.replace(/(\d)(?=\d)/g, '$1 '), true);
       await this.speaker.waitUntilDone();
     } catch {
       /* voice is best-effort */
     } finally {
-      this.busy = false;
-      if (!this.ended) this.setState(this.listening ? 'listening' : 'idle');
+      if (this.turn === myTurn) {
+        this.busy = false;
+        if (!this.ended) this.setState(this.listening ? 'listening' : 'idle');
+      }
     }
   }
 
@@ -280,7 +285,8 @@ export class SessionEngine {
       this.session.messages.push({ role: 'assistant', text: full.trim(), ts: this.io.now() });
       const lastUser = [...this.session.messages].reverse().find((m) => m.role === 'user');
       if (lastUser) this.io.memorize(lastUser.text, full.trim());
-      if (this.session.messages.length % NOTES_EVERY === 0) {
+      if (this.session.messages.length - this.notesAt >= NOTES_EVERY) {
+        this.notesAt = this.session.messages.length;
         void this.io
           .refreshNotes(this.session)
           .then((n) => {

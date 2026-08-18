@@ -242,6 +242,7 @@ export default function SessionScreen({ onExit, resume }: { onExit: () => void; 
       <div
         className="chatlog"
         ref={logRef}
+        aria-live="polite"
         onScroll={(e) => {
           const el = e.currentTarget;
           pinnedRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;

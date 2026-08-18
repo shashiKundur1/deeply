@@ -459,3 +459,7 @@ button.card:active, button.card-hero:active { transform: scale(0.975); }
   padding: 7px 11px; border-radius: 10px; font-size: 12px; font-weight: 500; white-space: nowrap;
   transform: translate(-50%, -120%); z-index: 5; transition: opacity 0.12s ease;
 }
+
+/* ---------- focus visibility ---------- */
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+button:focus:not(:focus-visible) { outline: none; }

@@ -64,13 +64,17 @@ function TimedPlayer({ activity, onDone }: { activity: ActivityDef; onDone: (id:
   const isBreathing = activity.id === 'breathing';
 
   return (
-    <div className="center" style={{ flex: 1, justifyContent: 'center', gap: 28, padding: 24 }}>
+    <div className="center" style={{ flex: 1, justifyContent: 'center', gap: 28, padding: 24, paddingBottom: 'calc(var(--sab) + 24px)' }}>
       <div
         className={isBreathing ? `breath-orb phase-${phaseIdx}` : 'breath-orb steady'}
         style={{ '--phase-secs': `${phases[phaseIdx][1]}s` } as React.CSSProperties}
       />
       <div className="center" style={{ gap: 6 }}>
-        <div style={{ fontFamily: 'var(--font-display)', fontSize: 22 }}>{finished ? 'Well done' : label}</div>
+        <div style={{
+          fontFamily: 'var(--font-display)',
+          fontSize: (finished ? 'Well done' : label).length > 26 ? 16.5 : 22,
+          lineHeight: 1.5, maxWidth: 320, textAlign: 'center',
+        }}>{finished ? 'Well done' : label}</div>
         <div style={{ color: 'var(--text-3)', fontSize: 13 }}>
           {finished ? 'Take one more easy breath.' : `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')} left`}
         </div>
@@ -94,7 +98,7 @@ function StepsPlayer({ activity, onDone }: { activity: ActivityDef; onDone: (id:
   const [i, setI] = useState(0);
   const last = i >= steps.length - 1;
   return (
-    <div className="center" style={{ flex: 1, justifyContent: 'center', gap: 26, padding: 24 }}>
+    <div className="center" style={{ flex: 1, justifyContent: 'center', gap: 26, padding: 24, paddingBottom: 'calc(var(--sab) + 24px)' }}>
       <div className="row" style={{ gap: 6 }}>
         {steps.map((_, k) => (
           <span key={k} style={{
@@ -126,7 +130,7 @@ function JournalPlayer({ activity, onDone }: { activity: ActivityDef; onDone: (i
   const last = i >= prompts.length - 1;
   const canNext = answers[i].trim().length > 0;
   return (
-    <div className="stack" style={{ flex: 1, justifyContent: 'center', gap: 20, padding: 24, maxWidth: 380, margin: '0 auto', width: '100%' }}>
+    <div className="stack" style={{ flex: 1, justifyContent: 'center', gap: 20, padding: 24, paddingBottom: 'calc(var(--sab) + 24px)', maxWidth: 380, margin: '0 auto', width: '100%' }}>
       <div className="row" style={{ gap: 6, justifyContent: 'center' }}>
         {prompts.map((_, k) => (
           <span key={k} style={{

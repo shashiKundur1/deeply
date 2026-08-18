@@ -72,7 +72,17 @@ Everything asked + should-haves. Checked = built AND program-level tested.
 - [x] Knowledge base: 92 open-licensed clinical docs (517k words — SAMHSA TIP 34+35 full, PMC sex-therapy papers, MI/OARS material), 2,966 chunks embedded (gemini-embedding-001, 768d), on-device cosine retrieval, woven into the prompt as CLINICAL REFERENCE — retrieval 8/8, grounded-chat judge PASS
 - [x] Figma: 9 screens + labeled flow arrows + 22 interactive prototype connections, Home flow start
 - [x] Error-state coverage, resume, back-nav, notifications — all program-tested
-- [x] 52-agent team fleet launched (engine fuzz, persona battery, UI/copy audits, 6 new activities, QA docs, voice samples) — integrating on completion
+- [x] 52-agent team fleet completed; Opus chief synthesis verified and ALL 5 blockers fixed + regression-locked:
+      - [x] CRITICAL rolling-notes gate unreachable in production sessions → high-water counter + start()-inclusive test
+      - [x] HIGH crisis-speech path had no turn guard (user reply to a suicide-risk prompt could be dropped) → turn token + state-before-await + regression test
+      - [x] HIGH helpline digits spoken as one number by TTS → digit spacing in the speak path
+      - [x] HIGH Android soft-keyboard would pan the composer off-screen → windowSoftInputMode=adjustResize + safe-area CTAs
+      - [x] MEDIUM store type-coercion crashes on valid-JSON/wrong-type → array/object sanitation
+- [x] Knowledge base gap-closure: 10 in-house clinical bridge docs written (OARS applied to sexual concerns, dual control practical guide, reflective listening for disclosures, mood-desire link, full sensate-focus protocol with timelines, shame work, responsive desire, communication scripts, relapse reframing, cognitive distortions) → semantic retrieval probes 24/24 sufficient (was 15/24)
+- [x] Corpus + probes vendored into repo (kb-pipeline/corpus, app/tests/probes.json) — pipeline reproducible from a clean checkout
+- [x] README written (architecture, ports diagram, testing philosophy, build commands, design system)
+- [x] Deepgram key rotated to the new one; ElevenLabs dropped entirely (payment issue) — sounds are code-synthesized
+- [x] Live suites wired: ./tests/run.sh live → kb, kb-probes, kbchat, emotion
 
 ## Later / gated
 - [ ] Figma workflow (screens + connections via Figma MCP)

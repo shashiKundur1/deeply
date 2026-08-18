@@ -1,0 +1,168 @@
+{
+  "probes": [
+    {
+      "id": 1,
+      "query": "How do I use OARS to help my partner open up about sexual concerns?",
+      "expectedTopics": ["OARS", "open questions", "affirmations", "reflective listening", "summarizing", "motivational interviewing"],
+      "category": "technique_lookup"
+    },
+    {
+      "id": 2,
+      "query": "What are the stages of sensate focus therapy and how do I start?",
+      "expectedTopics": ["sensate focus", "stages", "non-genital touching", "non-demand pleasure", "progression"],
+      "category": "psychoeducation"
+    },
+    {
+      "id": 3,
+      "query": "Can you explain the stop-start technique for premature ejaculation?",
+      "expectedTopics": ["stop-start", "premature ejaculation", "arousal control", "technique steps"],
+      "category": "technique_lookup"
+    },
+    {
+      "id": 4,
+      "query": "I feel like I'm watching myself during sex instead of enjoying it. What is this called?",
+      "expectedTopics": ["spectatoring", "performance anxiety", "self-monitoring", "arousal reduction"],
+      "category": "psychoeducation"
+    },
+    {
+      "id": 5,
+      "query": "My desire for sex only comes during arousal - is this normal?",
+      "expectedTopics": ["responsive desire", "spontaneous desire", "sexual response", "normal variation"],
+      "category": "psychoeducation"
+    },
+    {
+      "id": 6,
+      "query": "What does the dual control model explain about arousal and inhibition?",
+      "expectedTopics": ["dual control model", "sexual excitation", "sexual inhibition", "individual differences", "arousal"],
+      "category": "psychoeducation"
+    },
+    {
+      "id": 7,
+      "query": "How do I address shame and embarrassment about sexual dysfunction?",
+      "expectedTopics": ["shame", "sexual dysfunction", "normalization", "vulnerability", "acceptance"],
+      "category": "session_craft"
+    },
+    {
+      "id": 8,
+      "query": "What communication scripts can I use to talk to my partner about sex?",
+      "expectedTopics": ["communication scripts", "conversation starters", "vulnerable disclosure", "active listening"],
+      "category": "session_craft"
+    },
+    {
+      "id": 9,
+      "query": "When sensate focus progresses to genital touch, what should I watch for?",
+      "expectedTopics": ["sensate focus", "genital focus phase", "progression", "anxiety", "plateau"],
+      "category": "technique_lookup"
+    },
+    {
+      "id": 10,
+      "query": "My arousal seems to depend entirely on my mood. How do mood and sexual function connect?",
+      "expectedTopics": ["mood-behavior links", "depression", "anxiety", "sexual desire", "emotional state"],
+      "category": "psychoeducation"
+    },
+    {
+      "id": 11,
+      "query": "How do I use reflective listening to validate my partner's sexual concerns?",
+      "expectedTopics": ["OARS", "reflective listening", "validation", "empathy", "paraphrasing"],
+      "category": "session_craft"
+    },
+    {
+      "id": 12,
+      "query": "What happens if I relapse into old patterns after making progress?",
+      "expectedTopics": ["relapse", "setback framing", "relapse prevention", "recovery trajectory", "temporary"],
+      "category": "psychoeducation"
+    },
+    {
+      "id": 13,
+      "query": "How do I progress from Stage 1 to Stage 2 of sensate focus safely?",
+      "expectedTopics": ["sensate focus stages", "progression criteria", "safety", "communication", "readiness"],
+      "category": "technique_lookup"
+    },
+    {
+      "id": 14,
+      "query": "What should I tell myself when I notice I'm spectatoring during intimacy?",
+      "expectedTopics": ["spectatoring", "mindfulness", "self-talk", "grounding", "presence"],
+      "category": "session_craft"
+    },
+    {
+      "id": 15,
+      "query": "Can my responsive desire pattern change over time with my partner?",
+      "expectedTopics": ["responsive desire", "spontaneous desire", "relationship factors", "desire cultivation"],
+      "category": "psychoeducation"
+    },
+    {
+      "id": 16,
+      "query": "How does my sexual inhibition system affect my arousal and what can I do?",
+      "expectedTopics": ["dual control model", "sexual inhibition", "inhibitory", "arousal", "management"],
+      "category": "session_craft"
+    },
+    {
+      "id": 17,
+      "query": "I feel ashamed about needing more time for arousal. How is this addressed in therapy?",
+      "expectedTopics": ["shame", "normalization", "sexual response variability", "self-compassion"],
+      "category": "session_craft"
+    },
+    {
+      "id": 18,
+      "query": "How do I initiate a difficult conversation about sexual desires with my partner?",
+      "expectedTopics": ["communication scripts", "desire disclosure", "vulnerability", "conversation skills"],
+      "category": "session_craft"
+    },
+    {
+      "id": 19,
+      "query": "What's the typical progression timeline for completing sensate focus phases?",
+      "expectedTopics": ["sensate focus", "timeline", "progression", "pacing", "phases"],
+      "category": "psychoeducation"
+    },
+    {
+      "id": 20,
+      "query": "If I had a bad experience, how should I reframe it in my recovery journey?",
+      "expectedTopics": ["relapse framing", "reframe", "normalcy", "recovery", "setback"],
+      "category": "session_craft"
+    },
+    {
+      "id": 21,
+      "query": "My anxiety shoots up during sexual activity - is that connected to my mood and stress?",
+      "expectedTopics": ["mood-behavior links", "anxiety", "stress", "sexual response", "nervous system"],
+      "category": "psychoeducation"
+    },
+    {
+      "id": 22,
+      "query": "How do I summarize and check understanding with my partner about what we discussed?",
+      "expectedTopics": ["OARS", "summarizing", "collaboration", "understanding", "affirmations"],
+      "category": "session_craft"
+    },
+    {
+      "id": 23,
+      "query": "What role does sensate focus play in treating performance anxiety?",
+      "expectedTopics": ["sensate focus", "performance anxiety", "spectatoring", "non-demand pleasure"],
+      "category": "psychoeducation"
+    },
+    {
+      "id": 24,
+      "query": "How can I recognize if my dual control inhibition system is being triggered inappropriately?",
+      "expectedTopics": ["dual control model", "inhibition", "triggers", "sexual inhibition", "awareness"],
+      "category": "technique_lookup"
+    }
+  ],
+  "metadata": {
+    "total_probes": 24,
+    "coverage": {
+      "OARS": 3,
+      "sensate_focus": 5,
+      "stop_start": 1,
+      "spectatoring": 3,
+      "responsive_desire": 3,
+      "dual_control": 3,
+      "shame": 3,
+      "communication_scripts": 3,
+      "relapse_framing": 2,
+      "mood_behavior_links": 3
+    },
+    "category_distribution": {
+      "technique_lookup": 7,
+      "psychoeducation": 10,
+      "session_craft": 7
+    }
+  }
+}

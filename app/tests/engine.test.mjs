@@ -169,6 +169,47 @@ await test('marathon 60 turns with notes cadence', async () => {
   assert.equal(eng.getState(), 'idle');
 });
 
+// 7b. REGRESSION (chief finding): notes refresh must fire in sessions entered via start()
+await test('notes refresh fires with start() opening turn (odd message count)', async () => {
+  const io = makeIO();
+  const s = session();
+  const eng = new SessionEngine({ session: s, io, speaker: null });
+  await eng.start(); // opening assistant message -> odd counts forever
+  for (let i = 0; i < 30; i++) {
+    eng.userText('m' + i);
+    await new Promise((r) => setTimeout(r, 25));
+  }
+  assert.ok(io.notesRefreshed >= 2, 'notes refreshed ' + io.notesRefreshed + 'x with start()');
+});
+
+// 7c. REGRESSION: crisis speech guarded — user reply during crisis playback is not eaten
+await test('crisis speech: barge-in works and reply is processed', async () => {
+  const io = makeIO();
+  io.crisisCheck = (t) => /danger/.test(t);
+  let done;
+  let firstWait = true;
+  const speaker = {
+    warmup: () => {},
+    beginUtterance: async () => {},
+    say: async () => {},
+    waitUntilDone: () => {
+      if (firstWait) { firstWait = false; return new Promise((r) => { done = r; }); } // crisis playback hangs
+      return Promise.resolve(); // later turns play instantly
+    },
+    stop: () => { if (done) done(); },
+  };
+  const s = session();
+  const eng = new SessionEngine({ session: s, io, speaker, speakEnabled: () => true });
+  eng.setListening(true);
+  eng.userText('danger phrase');
+  await new Promise((r) => setTimeout(r, 30)); // crisis speaking now
+  eng.userText('yes I will call them'); // reply during playback -> must barge + commit
+  await new Promise((r) => setTimeout(r, 150));
+  const texts = s.messages.map((m) => m.text);
+  assert.ok(texts.includes('yes I will call them'), 'reply committed: ' + texts.join('|'));
+  assert.equal(s.messages.at(-1).role, 'assistant'); // got a normal counselor reply
+});
+
 // 8. Speaker path: sentences flow to speaker in order; end closes context
 await test('speaker receives ordered sentences and final close', async () => {
   const io = makeIO({ reply: 'First sentence. Second sentence. Third one here.' });

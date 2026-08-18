@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const KB_DIR = '/private/tmp/claude-501/-Users-shashi-Documents-projects-deeply/a562e350-b30f-4a94-b1c2-7369ce9bba85/scratchpad/kb';
+const KB_DIR = new URL('./corpus/', import.meta.url).pathname;
 const OUT_DIR = new URL('../app/src/assets/kb/', import.meta.url).pathname;
 const KEY = fs.readFileSync(new URL('../.env', import.meta.url), 'utf8').match(/^GEMINI_API_KEY=(.+)$/m)[1].trim();
 const DIM = 768, CHUNK = 1600, OVERLAP = 200;

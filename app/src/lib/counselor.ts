@@ -8,7 +8,7 @@ import { TONE_GUIDE, SESSION_STRUCTURE, SEXUAL_PSYCH, TECHNIQUES, EMOTION_BALANC
 const VERBATIM_TURNS = 40; // recent messages kept word-for-word; older turns live in rolling notes
 
 export function crisisCheck(text: string): boolean {
-  return /\b(kill(?:ing)? myself|suicide|suicidal|end(?:ing)? (?:my|it) (?:life|all)|end(?:ing)? my life|end(?:ing)? it all|hurt(?:ing)? myself|self.?harm|don'?t want to (?:live|be alive)|no reason to live)\b/i.test(
+  return /\b(kill(?:ing)? myself|suicide|suicidal|end(?:ing)? (?:my|it) (?:life|all)|end(?:ing)? my life|end(?:ing)? it all|hurt(?:ing)? myself|self.?harm|don'?t want to (?:live|be alive)|no reason to live|better off dead|wish i (?:weren'?t|wasn'?t|was not) (?:here|alive)|don'?t want to wake up)\b/i.test(
     text,
   );
 }

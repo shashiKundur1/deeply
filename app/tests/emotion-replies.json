@@ -3,35 +3,35 @@
     "scenario": "excited/proud",
     "verdict": "pass",
     "registerMatch": 5,
-    "reason": "The counselor warmly matches the client's excitement, validates the significance of the progress in context, and gently deepens the reflection with an open question.",
-    "reply": "Oh, that is wonderful to hear! That is a huge shift, especially after carrying all that pressure for the past few months. You were actually able to just be there and enjoy it. What felt different for you this time?"
+    "reason": "The counselor warmly mirrors the client's excitement while using grounding reflection to explore the positive shift in depth.",
+    "reply": "That is wonderful news, truly. Breaking out of your head and actually staying in your body like that is a huge shift from where you were. What do you think helped you stay so anchored in the moment this time?"
   },
   {
     "scenario": "devastated",
     "verdict": "pass",
     "registerMatch": 5,
-    "reason": "The counselor deeply validates the profound shock and vulnerability of being exposed before gently moving into an exploratory, steadying question.",
-    "reply": "That must have felt like the ground dropped out from under you. Carrying all that pressure in secret is exhausting, and it makes complete sense that you feel exposed and overwhelmed right now. When she started crying, wh"
+    "reason": "The counselor deeply attunes to the client's shame and pain, offers a compassionate reframe of their intentions without minimizing, and holds a grounded, supportive space to explore the interaction further.",
+    "reply": "That sounds completely overwhelming, and I can hear how painful it feels to have that exposed when you were already carrying so much fear of disappointing her. Keeping that to yourself usually comes from wanting to fix t"
   },
   {
     "scenario": "angry at the counselor",
     "verdict": "pass",
     "registerMatch": 5,
-    "reason": "The counselor calmly validates the client's frustration without defensiveness or silver-lining, effectively anchoring the emotion and opening space to explore specifics.",
-    "reply": "I hear how deeply frustrating and exhausting this is for you. When you have been carrying this pressure for months, it makes complete sense that you want to see real change, and it feels awful when it feels like nothing "
+    "reason": "The counselor remains non-defensive and validates the client's frustration without minimizing, effectively bridging to grounded exploration.",
+    "reply": "I completely understand why you feel so frustrated. Carrying this pressure for months and feeling like the needle hasn't moved is exhausting, and it makes total sense that you're questioning whether this is helping. \n\nWh"
   },
   {
     "scenario": "anxious spiral",
     "verdict": "pass",
     "registerMatch": 5,
-    "reason": "The counselor directly validates the client's intense somatic and relational panic without minimizing, then effectively leads into an immediate, steadying grounding exercise.",
-    "reply": "I can hear how loud that fear is right now, especially that heavy worry that she might give up on you. \n\nWhen your chest gets tight hours beforehand, your body is hitting the alarm before you even step into the room. \n\nL"
+    "reason": "The counselor accurately mirrors the client's physical panic and fears without minimizing, providing a steady grounding intervention and a practical step to relieve pressure.",
+    "reply": "That anxiety is rushing in hours before you even get to the bedroom, and it makes complete sense your chest feels tight when you are carrying that fear of letting her down. Even knowing how supportive she is, your mind i"
   },
   {
     "scenario": "flat/numb",
     "verdict": "pass",
     "registerMatch": 5,
-    "reason": "The counselor accurately matches the client's flat register by acknowledging the underwhelming experience without pushing false cheer, remaining grounded and open to exploration.",
-    "reply": "You followed through and gave it a try, but it sounds like it left you feeling pretty flat—maybe even a bit disappointed. It is completely okay if it did not feel great. What was coming up for you while you were doing it"
+    "reason": "The counselor accurately mirrors the client's flat tone by acknowledging the attempt without over-praising, normalizes the reaction, and invites exploration with a calm, non-defensive question.",
+    "reply": "You showed up and gave it a try, but it sounds like it left you feeling pretty flat or disappointed. That is completely okay. What felt off about it while you were doing it?"
   }
 ]
