@@ -1,10 +1,10 @@
 apply plugin: 'com.android.application'
 
 android {
-    namespace = "com.turnix.deeply"
+    namespace = "com.shashidev.deeply"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.turnix.deeply"
+        applicationId "com.shashidev.deeply"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1

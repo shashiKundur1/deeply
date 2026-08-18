@@ -1,5 +1,6 @@
 import { geminiStream, geminiJson, type GemMsg } from './gemini';
 import { recall, remember } from './mem0';
+import { kbRecall, type KbHit } from './kb';
 import { getState } from './store';
 import type { Session } from './types';
 import { TONE_GUIDE, SESSION_STRUCTURE, SEXUAL_PSYCH, TECHNIQUES, EMOTION_BALANCE, SAFETY } from './knowledge';
@@ -76,6 +77,14 @@ export function buildSystem(session: Session, memories: string[]): string {
     );
   }
 
+  if (kbContext.length) {
+    parts.push(
+      `CLINICAL REFERENCE (retrieved from your professional library for this moment — draw on it silently; translate any jargon into plain warm language; never cite or mention sources):\n${kbContext
+        .map((k) => `[${k.doc}] ${k.text}`)
+        .join('\n---\n')}`,
+    );
+  }
+
   if (session.notes) {
     parts.push(`YOUR RUNNING NOTES FROM EARLIER IN THIS SAME SESSION (context for what was already covered):\n${session.notes}`);
   }
@@ -123,9 +132,21 @@ export function memorizeExchange(userText: string, assistantText: string) {
   ]);
 }
 
+let kbContext: KbHit[] = [];
+
+/** Test hook: prime retrieved clinical context directly (program-level tests). */
+export function primeKb(hits: KbHit[]) {
+  kbContext = hits;
+}
+
 export async function recallFor(query: string): Promise<string[]> {
   const s = getState();
-  const hits = await recall(s.profile.userId, query || 'client background, concerns, goals, preferences, relationships');
+  const [hits] = await Promise.all([
+    recall(s.profile.userId, query || 'client background, concerns, goals, preferences, relationships'),
+    query
+      ? kbRecall(query).then((k) => { if (k.length) kbContext = k; }).catch(() => {})
+      : Promise.resolve(),
+  ]);
   return hits.filter((h) => h.score > 0.3).map((h) => h.memory);
 }
 

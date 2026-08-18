@@ -1,5 +1,6 @@
 #!/bin/bash
-# Program-level test suite. Run before any UI work or build.
+# Program-level test suite. Default: offline suites. `./tests/run.sh live` adds
+# live-API suites (kb retrieval, kb-grounded chat, emotion balance) — costs API calls.
 set -e
 cd "$(dirname "$0")"
 ./build.sh > /dev/null
@@ -8,4 +9,10 @@ for t in engine activities notifyplan core; do
   echo "── $t"
   node $t.test.mjs || fail=1
 done
+if [ "$1" = "live" ]; then
+  for t in kb kbchat emotion; do
+    echo "── $t (live)"
+    node $t.test.mjs || fail=1
+  done
+fi
 [ $fail -eq 0 ] && echo "ALL SUITES GREEN" || { echo "FAILURES PRESENT"; exit 1; }

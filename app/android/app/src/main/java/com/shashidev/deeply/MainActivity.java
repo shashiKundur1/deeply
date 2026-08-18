@@ -1,4 +1,4 @@
-package com.turnix.deeply;
+package com.shashidev.deeply;
 
 import com.getcapacitor.BridgeActivity;
 

@@ -1,4 +1,4 @@
-# Haven — Master Checklist
+# Deeply — Master Checklist
 Everything asked + should-haves. Checked = built AND program-level tested.
 
 ## Core product (asked)
@@ -19,7 +19,7 @@ Everything asked + should-haves. Checked = built AND program-level tested.
 - [x] Mood check-in before/after every session
 
 ## Rework round (asked)
-- [x] Rename app (Solace → Haven), storage key, appId com.turnix.haven
+- [x] Rename app (Solace → Haven → Deeply, appId com.shashidev.deeply — no turnix branding anywhere), storage key, appId com.shashidev.deeply
 - [x] Logo re-done: clean embrace mark, full-bleed, adaptive-icon safe (Photoshop recomposition)
 - [x] Resume unfinished sessions
 - [x] Interactive daily activities (8 guided exercises: breathing orb, 5-4-3-2-1, body scan, thought record, desire map, win log, I-statement, affection window)
@@ -36,7 +36,7 @@ Everything asked + should-haves. Checked = built AND program-level tested.
 - [x] Splash (Photoshop-composed, light/dark)
 - [x] Sound assets: code-synthesized chimes (session start/end, activity done, breath cue) — ElevenLabs blocked by failed payment on the account (fix invoice to regenerate)
 - [x] Custom activity icon set via Gemini (8 icons, consistent warm style)
-- [x] Android icon set regenerated from new logo (38 assets) + com.turnix.haven APK builds clean
+- [x] Android icon set regenerated from new logo (38 assets) + com.shashidev.deeply APK builds clean
 - [ ] After Effects logo-breathe — BLOCKED: AE "MCP Bridge Auto" panel not running (open it in AE to unblock)
 - [ ] Illustrator wordmark — BLOCKED: Illustrator went unresponsive mid-script (check for a modal dialog); Sentient type is the in-app wordmark
 
@@ -56,6 +56,23 @@ Everything asked + should-haves. Checked = built AND program-level tested.
 - [x] Android hardware-back: overlay-aware stack → Home → minimize (never accidental exit)
 - [x] Interactive activity players: animated breathing orb, stepper, journal flows — verified live
 - [x] Checklist file (this) + competitive app research (agent running)
+
+## Round 4-5 (asked)
+- [x] Names: Deeply (final), domain-branded appId com.shashidev.deeply
+- [x] Award-winner design pivot: warm-paper theme researched from 2025/26 ADA winners, 4 themes + Settings picker
+- [x] Typography: Chillax + Hanken Grotesk (4th pairing — spec-backed)
+- [x] Layout containerization (480px container, contained nav/chat), hero-vs-content card hierarchy
+- [x] Custom calendar: circular days, month slide + pop animations, done-day tinting
+- [x] Spring motion system app-wide
+- [x] Session topics ("Today's focus: …") announced naturally — verified live
+- [x] Weekly letter from Dr. Elena (real-data-grounded) — verified live
+- [x] Modern Progress: hero stats, tappable mood curve, 12-week heatmap, topic bars, segmented control
+- [x] System screens: No Internet / Something Broke / Something's Up — wired globally, captured to Figma
+- [x] Emotion balance (mirror-then-lead) — 5/5 live battery
+- [x] Knowledge base: 92 open-licensed clinical docs (517k words — SAMHSA TIP 34+35 full, PMC sex-therapy papers, MI/OARS material), 2,966 chunks embedded (gemini-embedding-001, 768d), on-device cosine retrieval, woven into the prompt as CLINICAL REFERENCE — retrieval 8/8, grounded-chat judge PASS
+- [x] Figma: 9 screens + labeled flow arrows + 22 interactive prototype connections, Home flow start
+- [x] Error-state coverage, resume, back-nav, notifications — all program-tested
+- [x] 52-agent team fleet launched (engine fuzz, persona battery, UI/copy audits, 6 new activities, QA docs, voice samples) — integrating on completion
 
 ## Later / gated
 - [ ] Figma workflow (screens + connections via Figma MCP)

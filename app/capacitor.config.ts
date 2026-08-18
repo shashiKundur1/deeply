@@ -1,7 +1,7 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'com.turnix.deeply',
+  appId: 'com.shashidev.deeply',
   appName: 'Deeply',
   webDir: 'dist',
   android: {
