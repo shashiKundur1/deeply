@@ -29,11 +29,18 @@ function load(): AppState {
     const raw = localStorage.getItem(KEY);
     if (!raw) return defaults;
     const parsed = JSON.parse(raw);
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return defaults;
+    const arr = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
+    const obj = (v: unknown) => (typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as object) : {});
     return {
       ...defaults,
-      ...parsed,
-      profile: { ...defaults.profile, ...parsed.profile },
-      practiceReminder: { ...defaults.practiceReminder, ...parsed.practiceReminder },
+      profile: { ...defaults.profile, ...obj(parsed.profile) },
+      practiceReminder: { ...defaults.practiceReminder, ...obj(parsed.practiceReminder) },
+      schedule: arr(parsed.schedule),
+      sessions: arr(parsed.sessions),
+      homework: arr(parsed.homework),
+      activityLogs: arr(parsed.activityLogs),
+      letters: arr(parsed.letters),
     };
   } catch {
     return defaults;
