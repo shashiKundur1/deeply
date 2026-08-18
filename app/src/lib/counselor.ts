@@ -4,6 +4,7 @@ import { kbRecall, type KbHit } from './kb';
 import { getState } from './store';
 import type { Session } from './types';
 import { TONE_GUIDE, PERSONA, SESSION_STRUCTURE, SEXUAL_PSYCH, TECHNIQUES, CLINICAL_REASONING, EMOTION_BALANCE, SAFETY } from './knowledge';
+import { ACTIVITIES } from './activities';
 
 const VERBATIM_TURNS = 40; // recent messages kept word-for-word; older turns live in rolling notes
 
@@ -47,6 +48,17 @@ export function buildSystem(session: Session, memories: string[]): string {
   );
   parts.push(TONE_GUIDE, PERSONA, SESSION_STRUCTURE, SEXUAL_PSYCH, TECHNIQUES, CLINICAL_REASONING, EMOTION_BALANCE, SAFETY);
 
+  if (s.profile.lang === 'hi') {
+    parts.push(`LANGUAGE: speak Hinglish, the way educated Indians actually talk, not textbook Hindi.
+- Mix Hindi and English naturally within the same sentence. Hindi carries the feeling, English carries the clinical and everyday words that nobody translates in real speech: stress, pressure, performance, anxiety, shame, guilt, exercise, practice, session, partner, relationship, normal, confidence, breathing, therapy, body.
+- Write Hindi words in Devanagari and English words in Latin script, exactly as they are spoken. For example: "मैं समझ सकती हूँ, ये बहुत heavy feel होता है" or "जो pressure आप feel कर रहे हैं, वो बहुत common है".
+- Never produce a fully Hindi sentence with forced Sanskritised translations of clinical terms. Nobody says "स्तंभन दोष" in conversation; they say "erection problem".
+- Never produce a fully English sentence either, unless the client wrote to you in pure English.
+- Match the client: if they write more English, lean English; if they write more Hindi, lean Hindi.
+- Keep the same warmth, the same short turns, and the same one question rule.
+- Use आप, never तुम. Feminine verb forms for yourself, since you are a woman.`);
+  }
+
   parts.push(
     session.kind === 'intake'
       ? `THIS IS THE VERY FIRST SESSION with ${name}. Run a warm intake: how this works, what brought them here, light history, what better looks like, a starting point.`
@@ -54,6 +66,12 @@ export function buildSystem(session: Session, memories: string[]): string {
   );
 
   if (s.profile.goals.length) parts.push(`CLIENT'S STATED GOALS: ${s.profile.goals.join('; ')}`);
+
+  parts.push(
+    `EXERCISES BUILT INTO THIS APP (the Practice tab). When you suggest something to try, prefer one of these by name, because ${name} can open it and be guided through it right here. Say it plainly, for example "there is a short breathing exercise in your Practice tab, would you try it before bed". Never invent an exercise the app does not have.\n${ACTIVITIES
+      .map((a) => `- ${a.title} (${a.minutes} min): ${a.blurb}`)
+      .join('\n')}`,
+  );
 
   if (memories.length) {
     parts.push(

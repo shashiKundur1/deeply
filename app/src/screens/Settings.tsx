@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react';
 import { useStore, updateProfile, setPracticeReminder } from '../lib/store';
 import { pushBack } from '../lib/backnav';
 import { syncNotifications } from '../lib/notify';
-import { VOICES, RIME_VOICES, overrideKeys } from '../lib/env';
+import { VOICES, RIME_VOICES, overrideKeys, ENV, LANGUAGES } from '../lib/env';
+import { RimeVoice } from '../emotion-engine-rime';
 import { Icon } from '../components/ui';
+import { TimePicker } from '../components/TimePicker';
 import portrait from '../assets/elena.jpg';
 
 function Toggle({ on, onFlip, label }: { on: boolean; onFlip: () => void; label: string }) {
@@ -44,6 +46,26 @@ export default function Settings({ onBack }: { onBack: () => void }) {
   const profile = useStore((s) => s.profile);
   const reminder = useStore((s) => s.practiceReminder);
   const [showKeys, setShowKeys] = useState(false);
+  const [voiceTest, setVoiceTest] = useState<string | null>(null);
+
+  const testVoice = async () => {
+    setVoiceTest('Testing…');
+    if (profile.voiceProvider !== 'rime') { setVoiceTest('Switch to Rime to test here.'); return; }
+    const v = new RimeVoice({ apiKey: ENV.RIME_API_KEY, speaker: profile.voiceId });
+    const problem = await v.selfTest();
+    if (problem) { setVoiceTest(`Not working: ${problem}`); return; }
+    try {
+      v.setContext('');
+      await v.begin();
+      await v.say('This is how I will sound in our sessions.', true);
+      await v.waitUntilDone();
+      setVoiceTest('Working. You should have heard me just now.');
+    } catch (e) {
+      setVoiceTest(`Reached the service but could not play: ${(e as Error).message}`);
+    } finally {
+      v.destroy();
+    }
+  };
   useEffect(() => pushBack(onBack), [onBack]);
 
   return (
@@ -101,6 +123,28 @@ export default function Settings({ onBack }: { onBack: () => void }) {
       </div>
 
       <div className="stack" style={{ gap: 10 }}>
+        <div className="label">Language</div>
+        <div className="row" style={{ gap: 8 }} role="radiogroup" aria-label="Language">
+          {(Object.entries(LANGUAGES) as [keyof typeof LANGUAGES, typeof LANGUAGES.en][]).map(([code, cfg]) => (
+            <button
+              key={code}
+              className={`chip${profile.lang === code ? ' on' : ''}`}
+              style={{ flex: 1, justifyContent: 'center', minHeight: 48, flexDirection: 'column', gap: 2, padding: '8px 6px' }}
+              role="radio"
+              aria-checked={profile.lang === code}
+              onClick={() => updateProfile({ lang: code, voiceId: cfg.voices[0].id, voiceProvider: 'rime' })}
+            >
+              <span style={{ fontSize: 13.5, fontWeight: 600 }}>{cfg.label}</span>
+              <span style={{ fontSize: 11, opacity: 0.75 }}>{cfg.native}</span>
+            </button>
+          ))}
+        </div>
+        <div style={{ color: 'var(--text-3)', fontSize: 12, lineHeight: 1.5 }}>
+          Hinglish mixes Hindi and English the way people actually speak, rather than translating everything.
+        </div>
+      </div>
+
+      <div className="stack" style={{ gap: 10 }}>
         <div className="label">Voice engine</div>
         <div className="row" style={{ gap: 8 }} role="radiogroup" aria-label="Voice engine">
           {([['rime', 'Rime'], ['cartesia', 'Cartesia']] as const).map(([id, label]) => (
@@ -127,7 +171,7 @@ export default function Settings({ onBack }: { onBack: () => void }) {
       <div className="stack" style={{ gap: 10 }}>
         <div className="label">Her voice</div>
         <div className="stack" style={{ gap: 8 }} role="radiogroup" aria-label="Counselor voice">
-          {(profile.voiceProvider === 'cartesia' ? VOICES : RIME_VOICES).map((v) => (
+          {(profile.voiceProvider === 'cartesia' ? VOICES : (LANGUAGES[profile.lang] ?? LANGUAGES.en).voices).map((v) => (
             <button
               key={v.id}
               className="card spread"
@@ -141,6 +185,18 @@ export default function Settings({ onBack }: { onBack: () => void }) {
             </button>
           ))}
         </div>
+      </div>
+
+      <div className="card stack" style={{ gap: 10 }}>
+        <button className="btn btn-ghost" onClick={testVoice}>Test the voice</button>
+        {voiceTest && (
+          <div style={{
+            fontSize: 13, lineHeight: 1.5,
+            color: voiceTest.startsWith('Working') ? 'var(--good)' : voiceTest === 'Testing…' ? 'var(--text-2)' : 'var(--danger)',
+          }}>
+            {voiceTest}
+          </div>
+        )}
       </div>
 
       <div className="card spread">
@@ -172,15 +228,10 @@ export default function Settings({ onBack }: { onBack: () => void }) {
           />
         </div>
         {reminder.enabled && (
-          <input
-            type="time"
-            className="field"
-            style={{ maxWidth: 140, textAlign: 'center' }}
-            value={`${String(reminder.hour).padStart(2, '0')}:${String(reminder.minute).padStart(2, '0')}`}
-            onChange={(e) => {
-              const [h, m] = e.target.value.split(':').map(Number);
-              if (!Number.isNaN(h)) { setPracticeReminder({ hour: h, minute: m }); void syncNotifications(); }
-            }}
+          <TimePicker
+            hour={reminder.hour}
+            minute={reminder.minute}
+            onChange={(hour, minute) => { setPracticeReminder({ hour, minute }); void syncNotifications(); }}
           />
         )}
       </div>

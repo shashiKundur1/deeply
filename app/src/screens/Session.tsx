@@ -3,7 +3,7 @@ import type { Session } from '../lib/types';
 import { getState, upsertSession, addHomework, uid, useStore } from '../lib/store';
 import { LiveStt } from '../lib/deepgram';
 import { Speaker, sentenceChunks } from '../lib/cartesia';
-import { ENV } from '../lib/env';
+import { ENV, LANGUAGES } from '../lib/env';
 import { RimeVoice, stripTags } from '../emotion-engine-rime';
 import {
   counselorTurn, crisisCheck, CRISIS_RESPONSE, memorizeExchange, recallFor, refreshNotes, wrapUpSession, pickTopic,
@@ -70,12 +70,24 @@ export default function SessionScreen({ onExit, resume }: { onExit: () => void; 
   if (!engineRef.current) {
     const session = resume ?? newSession();
     const profile = getState().profile;
+    const langCfg = LANGUAGES[profile.lang] ?? LANGUAGES.en;
     const speaker = profile.voiceProvider === 'cartesia'
       ? new Speaker(voiceId)
-      : new RimeVoice({ apiKey: ENV.RIME_API_KEY, speaker: profile.voiceId });
+      : new RimeVoice({
+          apiKey: ENV.RIME_API_KEY,
+          speaker: profile.voiceId,
+          model: langCfg.model,
+          lang: langCfg.rimeLang,
+          sampleRate: langCfg.sampleRate,
+        });
     if (speaker instanceof RimeVoice) {
       speaker.setListener(profile.name);
-      speaker.onQuotaError = () => setToast('Voice credits ran out. Add a key in Settings, or switch voice engine.');
+      speaker.onQuotaError = () => setToast('Voice credits have run out. Add your own key in Settings, or switch the voice engine.');
+      speaker.onError = (msg) => setToast(`Voice problem: ${msg}`);
+      // fail loudly at the start rather than silently mid-session
+      void speaker.selfTest().then((problem) => {
+        if (problem) setToast(`Voice unavailable: ${problem}. Check Settings.`);
+      });
     }
     speakerRef.current = speaker;
     engineRef.current = new SessionEngine({
@@ -149,7 +161,7 @@ export default function SessionScreen({ onExit, resume }: { onExit: () => void; 
       onUtteranceEnd: () => engine.sttUtteranceEnd(),
       onSpeechStart: () => {},
       onError: (e) => setToast(e),
-    });
+    }, (LANGUAGES[getState().profile.lang] ?? LANGUAGES.en).deepgram);
     try {
       sttRef.current = stt;
       await stt.start();

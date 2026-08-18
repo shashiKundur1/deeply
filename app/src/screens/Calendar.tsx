@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useStore, saveScheduleRule, deleteScheduleRule, uid } from '../lib/store';
 import { syncNotifications } from '../lib/notify';
 import { Icon, Sheet } from '../components/ui';
+import { TimePicker } from '../components/TimePicker';
 import type { ScheduleRule, Session } from '../lib/types';
 
 const DOW = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
@@ -171,18 +172,7 @@ function RuleEditor({ rule, onSave, onDelete, onClose }: {
     <Sheet onClose={onClose}>
       <div className="stack" style={{ gap: 20 }}>
         <h2 style={{ fontSize: 20, textAlign: 'center' }}>Regular session</h2>
-        <div className="center">
-          <input
-            type="time"
-            className="field"
-            style={{ fontSize: 26, textAlign: 'center', maxWidth: 190, fontFamily: 'var(--font-display)' }}
-            value={`${String(r.hour).padStart(2, '0')}:${String(r.minute).padStart(2, '0')}`}
-            onChange={(e) => {
-              const [h, m] = e.target.value.split(':').map(Number);
-              if (!Number.isNaN(h)) setR({ ...r, hour: h, minute: m });
-            }}
-          />
-        </div>
+        <TimePicker hour={r.hour} minute={r.minute} onChange={(hour, minute) => setR({ ...r, hour, minute })} />
         <div className="stack" style={{ gap: 8 }}>
           <div className="label" style={{ textAlign: 'center' }}>Repeats on</div>
           <div className="row" style={{ justifyContent: 'center', gap: 6 }}>

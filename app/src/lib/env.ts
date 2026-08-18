@@ -17,6 +17,8 @@ export const GEMINI_FALLBACK_MODEL = 'gemini-2.5-flash';
 export const CARTESIA_VERSION = '2026-03-01';
 export const RIME_MODEL = 'mistv2'; // the only model with pause + phoneme control
 export const RIME_SPEAKER = 'cove';
+/** A Rime speaker is a name; a Cartesia voice is a UUID. Used to detect mismatches. */
+export const isRimeSpeaker = (v: string): boolean => !!v && !/^[0-9a-f-]{30,}$/i.test(v);
 export const RIME_VOICES = [
   { id: 'cove', name: 'Warm and empathetic' },
   { id: 'rain', name: 'Calm and easygoing' },
@@ -24,6 +26,44 @@ export const RIME_VOICES = [
   { id: 'marissa', name: 'Steady and clear' },
 ];
 export type VoiceProvider = 'rime' | 'cartesia';
+
+export type LangCode = 'en' | 'hi';
+
+/**
+ * A language pins the voice, the model, and how we listen. Hindi voices live on
+ * coda, which has no bracket pauses, so the emotion engine renders those as real
+ * silence instead. The map itself is identical for every language.
+ */
+export const LANGUAGES: Record<LangCode, {
+  label: string;
+  native: string;
+  rimeLang: string;
+  model: string;
+  sampleRate: number;
+  deepgram: string;
+  voices: { id: string; name: string }[];
+}> = {
+  en: {
+    label: 'English', native: 'English',
+    rimeLang: 'eng', model: 'mistv2', sampleRate: 22050, deepgram: 'en',
+    voices: [
+      { id: 'cove', name: 'Warm and empathetic' },
+      { id: 'rain', name: 'Calm and easygoing' },
+      { id: 'pearl', name: 'Older, wise and unhurried' },
+      { id: 'marissa', name: 'Steady and clear' },
+    ],
+  },
+  hi: {
+    label: 'Hinglish', native: 'हिंदी + English',
+    rimeLang: 'hin', model: 'coda', sampleRate: 24000, deepgram: 'hi',
+    voices: [
+      { id: 'nadi', name: 'Balanced and warm' },
+      { id: 'taru', name: 'Steady (male)' },
+    ],
+  },
+};
+
+export const DEFAULT_LANG: LangCode = 'en';
 export const TTS_MODEL = 'sonic-3.5';
 export const DEFAULT_VOICE = 'd7bf7d75-64b7-4c1e-86c0-79d647366587'; // Michelle - Empathetic Voice
 export const VOICES = [

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useStore, unfinishedSession, getState } from './lib/store';
+import { useStore, unfinishedSession, getState, closeStaleSessions } from './lib/store';
 import type { Session } from './lib/types';
 import { syncNotifications } from './lib/notify';
 import { initBackNav, minimize } from './lib/backnav';
@@ -43,7 +43,10 @@ export default function App() {
   }, [apiKeys]);
 
   useEffect(() => {
-    if (onboarded) void syncNotifications();
+    if (onboarded) {
+      closeStaleSessions(); // a session abandoned yesterday still counts as time spent
+      void syncNotifications();
+    }
   }, [onboarded]);
 
   // dev-only: ?screen=practice|calendar|progress|settings|activity:<id>|homework|wins for captures

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useStore, completedSessions, streakDays, addLetter } from '../lib/store';
+import { useStore, completedSessions, streakDays, addLetter, sessionDuration } from '../lib/store';
 import { practiceStreak, heatGrid } from '../lib/activities';
 import { weeklyLetter } from '../lib/counselor';
 import { Icon, Sheet } from '../components/ui';
@@ -121,7 +121,7 @@ export default function Progress({ onSettings, onOpenWins }: { onSettings: () =>
   const done = completedSessions(state);
   const sStreak = streakDays(state);
   const pStreak = practiceStreak(state.activityLogs, Date.now());
-  const minutes = Math.round(done.reduce((a, s) => a + ((s.endedAt ?? s.startedAt) - s.startedAt), 0) / 60000);
+  const minutes = Math.round(done.reduce((a, s) => a + sessionDuration(s), 0) / 60000);
   const grid = useMemo(() => heatGrid(state.activityLogs, Date.now()), [state.activityLogs]);
   const topics = useMemo(() => {
     const m = new Map<string, number>();

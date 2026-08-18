@@ -8,3 +8,4 @@ export * as cartesia from '../src/lib/cartesia';
 export * as kb from '../src/lib/kb';
 export * as knowledge from '../src/lib/knowledge';
 export * as emotion from '../src/emotion-engine-rime';
+export * as env from '../src/lib/env';

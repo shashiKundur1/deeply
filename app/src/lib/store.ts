@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { AppState, Session, Homework, ScheduleRule, Profile, ActivityLogEntry, PracticeReminder, WeeklyLetter } from './types';
-import { DEFAULT_VOICE } from './env';
+import { DEFAULT_VOICE, RIME_SPEAKER, isRimeSpeaker, LANGUAGES, DEFAULT_LANG } from './env';
 
 const KEY = 'deeply.state.v1';
 
@@ -10,11 +10,12 @@ const defaults: AppState = {
     goals: [],
     onboarded: false,
     createdAt: Date.now(),
-    voiceId: DEFAULT_VOICE,
+    voiceId: RIME_SPEAKER, // must match the default provider below
     speakReplies: true,
     sounds: true,
     theme: 'dawn',
     voiceProvider: 'rime',
+    lang: DEFAULT_LANG,
     userId: 'shashi',
   },
   schedule: [],
@@ -33,9 +34,19 @@ function load(): AppState {
     if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return defaults;
     const arr = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
     const obj = (v: unknown) => (typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as object) : {});
+    const merged = { ...defaults.profile, ...obj(parsed.profile) } as Profile;
+    // An install from before the Rime switch can hold a Cartesia UUID (or the reverse).
+    // Sending the wrong kind of voice id to a provider fails the request, so correct it.
+    if (merged.voiceProvider === 'rime' && !isRimeSpeaker(merged.voiceId)) merged.voiceId = RIME_SPEAKER;
+    // the voice must also belong to the chosen language, or the request is rejected
+    const langCfg = LANGUAGES[merged.lang ?? DEFAULT_LANG] ?? LANGUAGES[DEFAULT_LANG];
+    if (merged.voiceProvider === 'rime' && !langCfg.voices.some((v) => v.id === merged.voiceId)) {
+      merged.voiceId = langCfg.voices[0].id;
+    }
+    if (merged.voiceProvider === 'cartesia' && isRimeSpeaker(merged.voiceId)) merged.voiceId = DEFAULT_VOICE;
     return {
       ...defaults,
-      profile: { ...defaults.profile, ...obj(parsed.profile) },
+      profile: merged,
       practiceReminder: { ...defaults.practiceReminder, ...obj(parsed.practiceReminder) },
       schedule: arr(parsed.schedule),
       sessions: arr(parsed.sessions),
@@ -137,8 +148,38 @@ export function unfinishedSession(s: AppState): Session | undefined {
 }
 
 /* ---- derived ---- */
+/** When a session actually finished: its end time, or its last message. */
+export const sessionEnd = (x: Session): number =>
+  x.endedAt ?? (x.messages.length ? x.messages[x.messages.length - 1].ts : x.startedAt);
+
+/** How long a session ran, in milliseconds. */
+export const sessionDuration = (x: Session): number => Math.max(0, sessionEnd(x) - x.startedAt);
+
+/**
+ * Sessions that count as real. A conversation you had counts even if you closed the
+ * app instead of tapping the finish button, which is what most people actually do.
+ */
 export function completedSessions(s: AppState): Session[] {
-  return s.sessions.filter((x) => x.endedAt).sort((a, b) => a.startedAt - b.startedAt);
+  return s.sessions
+    .filter((x) => x.endedAt || x.messages.filter((m) => m.role === 'user').length >= 1)
+    .sort((a, b) => a.startedAt - b.startedAt);
+}
+
+/** Sessions still open from an earlier day, so they can be tidied into history. */
+export function staleSessions(s: AppState, now = Date.now()): Session[] {
+  const CUTOFF = 2 * 3600e3; // nobody resumes a conversation two hours later
+  return s.sessions.filter((x) => !x.endedAt && now - sessionEnd(x) > CUTOFF && x.messages.length > 0);
+}
+
+/** Close any session abandoned earlier so it stops blocking resume and counts in progress. */
+export function closeStaleSessions(now = Date.now()) {
+  const stale = staleSessions(getState(), now);
+  if (!stale.length) return 0;
+  const ids = new Set(stale.map((x) => x.id));
+  setState((s) => ({
+    sessions: s.sessions.map((x) => (ids.has(x.id) ? { ...x, endedAt: sessionEnd(x) } : x)),
+  }));
+  return stale.length;
 }
 
 export function streakDays(s: AppState): number {

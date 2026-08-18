@@ -55,12 +55,25 @@ export function splitForRime(text: string, limit = MAX_CHARS): string[] {
 export interface RimeVoiceOptions {
   apiKey: string;
   speaker?: string;
-  /** mistv2 is the only model exposing pause and phoneme control. */
+  /** mistv2 exposes bracket pauses and phonemes; coda covers more languages. */
   model?: string;
   sampleRate?: number;
   /** Respell clinical terms and names the engine commonly mangles. */
   usePronunciations?: boolean;
+  /** ISO code Rime expects: 'eng', 'hin', and so on. */
+  lang?: string;
 }
+
+/**
+ * Only mistv2 understands <ms> bracket pauses. On every other model the same
+ * emotion map is honoured by synthesizing the silence ourselves and scheduling it
+ * into the audio queue, so delivery is identical regardless of engine limits.
+ */
+const SUPPORTS_BRACKETS = (model: string): boolean => model === 'mistv2';
+
+/** coda uses timeScaleFactor instead of speedAlpha; both are inverted the same way. */
+const RATE_FIELD = (model: string): 'speedAlpha' | 'timeScaleFactor' =>
+  model === 'coda' ? 'timeScaleFactor' : 'speedAlpha';
 
 export class RimeVoice {
   private opts: Required<RimeVoiceOptions>;
@@ -84,6 +97,8 @@ export class RimeVoice {
   onQuotaError: (detail: string) => void = () => {};
   /** Fired with any tags the engine could not honestly perform. */
   onUnsupportedTags: (tags: string[]) => void = () => {};
+  /** Fired when a request fails for any other reason, so failures are never silent. */
+  onError: (message: string) => void = () => {};
 
   constructor(options: RimeVoiceOptions) {
     this.opts = {
@@ -91,6 +106,7 @@ export class RimeVoice {
       model: 'mistv2',
       sampleRate: DEFAULT_SAMPLE_RATE,
       usePronunciations: true,
+      lang: 'eng',
       ...options,
     };
   }
@@ -101,6 +117,20 @@ export class RimeVoice {
 
   setApiKey(key: string) {
     if (key) this.opts.apiKey = key;
+  }
+
+  /** Switch language, model, and voice together so they always match. */
+  setLanguage(lang: string, speaker: string, model: string, sampleRate = DEFAULT_SAMPLE_RATE) {
+    this.opts.lang = lang;
+    this.opts.speaker = speaker;
+    this.opts.model = model;
+    if (sampleRate !== this.opts.sampleRate) {
+      this.opts.sampleRate = sampleRate;
+      void this.ctx?.close();
+      this.ctx = null; // a context is fixed to its sample rate
+    }
+    // pronunciation respellings are English-specific
+    this.opts.usePronunciations = lang === 'eng';
   }
 
   /** The listener's name, given a beat before it when addressed mid-sentence. */
@@ -144,6 +174,39 @@ export class RimeVoice {
 
   async warmup() {
     try { await this.ensureCtx(); } catch { /* resumed on first speak */ }
+  }
+
+  /**
+   * Confirm the key and speaker actually work, returning a human-readable problem
+   * rather than failing silently mid-session. Returns null when everything is fine.
+   */
+  async selfTest(): Promise<string | null> {
+    try {
+      const res = await fetch('https://users.rime.ai/v1/rime-tts', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${this.opts.apiKey}`,
+          Accept: 'audio/L16',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          text: 'Hello.', speaker: this.opts.speaker, modelId: this.opts.model,
+          lang: 'eng', samplingRate: this.opts.sampleRate,
+        }),
+      });
+      if (res.ok) {
+        const bytes = (await res.arrayBuffer()).byteLength;
+        return bytes > 1000 ? null : 'the voice service returned no audio';
+      }
+      const body = (await res.text().catch(() => '')).slice(0, 200);
+      if (res.status === 401) return /subscription|quota|credit/i.test(body)
+        ? 'voice credits have run out'
+        : 'the voice API key was rejected';
+      if (/speaker/i.test(body)) return `voice "${this.opts.speaker}" is not available on this engine`;
+      return `voice service error ${res.status}: ${body}`;
+    } catch (e) {
+      return `could not reach the voice service: ${(e as Error).message}`;
+    }
   }
 
   async begin() {
@@ -203,6 +266,24 @@ export class RimeVoice {
     src.onended = () => { this.sources.delete(src); this.maybeFinish(); };
   }
 
+  /** Queue silence, so an emotion map pause is honoured on models without bracket tags. */
+  private async enqueueSilence(ms: number, gen: number) {
+    if (gen !== this.generation || ms < 20) return;
+    const ctx = await this.ensureCtx();
+    if (gen !== this.generation) return;
+    const frames = Math.round((ms / 1000) * this.opts.sampleRate);
+    const buf = ctx.createBuffer(1, frames, this.opts.sampleRate); // zeros
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.connect(ctx.destination);
+    const now = ctx.currentTime;
+    if (this.playHead < now + 0.04) this.playHead = now + 0.04;
+    src.start(this.playHead);
+    this.playHead += buf.duration;
+    this.sources.add(src);
+    src.onended = () => { this.sources.delete(src); this.maybeFinish(); };
+  }
+
   private maybeFinish() {
     if (this.closed && this.inFlight <= 0 && this.sources.size === 0) {
       this.onStateChange(false);
@@ -226,7 +307,26 @@ export class RimeVoice {
   /** Send an already-shaped delivery to Rime and stream its audio. */
   private async speakDelivery(delivery: Delivery, isLast: boolean) {
     const gen = this.generation;
-    for (const part of splitForRime(delivery.text)) {
+    const brackets = SUPPORTS_BRACKETS(this.opts.model);
+
+    // On models without bracket pauses, pull the <ms> tags out and render them as
+    // real silence between the spoken pieces. Same map, same delivery, any model.
+    type Piece = { text?: string; pause?: number };
+    const pieces: Piece[] = brackets
+      ? splitForRime(delivery.text).map((text): Piece => ({ text }))
+      : delivery.text
+          .split(/(<\d{2,4}>)/)
+          .flatMap((chunk): Piece[] => {
+            const m = chunk.match(/^<(\d{2,4})>$/);
+            if (m) return [{ pause: Number(m[1]) }];
+            const words = chunk.replace(/\[([^\]]+)\]/g, '$1').trim();
+            return words ? splitForRime(words).map((text): Piece => ({ text })) : [];
+          });
+
+    for (const piece of pieces) {
+      if (gen !== this.generation) return;
+      if (piece.pause) { await this.enqueueSilence(piece.pause, gen); continue; }
+      const part = piece.text as string;
       if (gen !== this.generation) return;
       this.inFlight++;
       try {
@@ -242,13 +342,18 @@ export class RimeVoice {
             text: part,
             speaker: this.opts.speaker,
             modelId: this.opts.model,
-            lang: 'eng',
+            lang: this.opts.lang,
             samplingRate: this.opts.sampleRate,
-            speedAlpha: toSpeedAlpha(delivery.speed),
-            pauseBetweenBrackets: true,
-            phonemizeBetweenBrackets: true,
-            ...(delivery.speedAlphas.length
-              ? { inlineSpeedAlpha: delivery.speedAlphas.map((a) => toSpeedAlpha(1 / a)).join(',') }
+            // both speedAlpha and timeScaleFactor are inverted the same way
+            [RATE_FIELD(this.opts.model)]: toSpeedAlpha(delivery.speed),
+            ...(brackets
+              ? {
+                  pauseBetweenBrackets: true,
+                  phonemizeBetweenBrackets: true,
+                  ...(delivery.speedAlphas.length
+                    ? { inlineSpeedAlpha: delivery.speedAlphas.map((a) => toSpeedAlpha(1 / a)).join(',') }
+                    : {}),
+                }
               : {}),
           }),
         });
@@ -259,7 +364,9 @@ export class RimeVoice {
             this.onQuotaError(body.slice(0, 200));
             throw new RimeQuotaError(body.slice(0, 200));
           }
-          throw new Error(`rime ${res.status}: ${body.slice(0, 120)}`);
+          const msg = `rime ${res.status}: ${body.slice(0, 160)}`;
+          this.onError(msg);
+          throw new Error(msg);
         }
 
         const reader = res.body?.getReader();
@@ -289,7 +396,11 @@ export class RimeVoice {
           this.maybeFinish();
           throw e;
         }
-        // a failed sentence must not kill the whole turn
+        // a failed sentence must not kill the turn, but it must never be silent
+        const err = e as Error;
+        if (err?.name !== 'AbortError' && !/^rime \d/.test(err?.message ?? '')) {
+          this.onError(err?.message ?? 'voice request failed');
+        }
       } finally {
         this.inFlight--;
       }

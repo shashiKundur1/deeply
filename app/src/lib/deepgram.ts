@@ -8,14 +8,19 @@ export interface SttEvents {
   onError: (err: string) => void;
 }
 
-const DG_PARAMS = new URLSearchParams({
-  model: 'nova-3',
+/**
+ * Hinglish is code-mixed, so Hindi sessions use Deepgram's multilingual mode
+ * rather than a single-language model: it transcribes Hindi and English in the
+ * same utterance, which is how people actually speak here.
+ */
+const dgParams = (lang: string): URLSearchParams => new URLSearchParams({
+  model: lang === 'en' ? 'nova-3' : 'nova-3',
   smart_format: 'true',
   interim_results: 'true',
   vad_events: 'true',
   utterance_end_ms: '1200',
   endpointing: '400',
-  language: 'en',
+  language: lang === 'en' ? 'en' : 'multi',
 });
 
 /**
@@ -32,7 +37,8 @@ export class LiveStt {
   private attempts = 0;
 
   private ev: SttEvents;
-  constructor(ev: SttEvents) { this.ev = ev; }
+  private lang: string;
+  constructor(ev: SttEvents, lang = 'en') { this.ev = ev; this.lang = lang; }
 
   async start() {
     this.closed = false;
@@ -48,7 +54,7 @@ export class LiveStt {
   private connect() {
     const stream = this.stream;
     if (!stream || this.closed) return;
-    const ws = new WebSocket(`wss://api.deepgram.com/v1/listen?${DG_PARAMS}`, ['token', ENV.DEEPGRAM_API_KEY]);
+    const ws = new WebSocket(`wss://api.deepgram.com/v1/listen?${dgParams(this.lang)}`, ['token', ENV.DEEPGRAM_API_KEY]);
     this.ws = ws;
 
     ws.onopen = () => {
