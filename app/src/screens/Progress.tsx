@@ -1,178 +1,226 @@
-import { useMemo } from 'react';
-import { useStore, completedSessions, streakDays } from '../lib/store';
-import { Icon } from '../components/ui';
-import { practiceStreak, byId } from '../lib/activities';
+import { useMemo, useState } from 'react';
+import { useStore, completedSessions, streakDays, addLetter } from '../lib/store';
+import { practiceStreak, heatGrid } from '../lib/activities';
+import { weeklyLetter } from '../lib/counselor';
+import { Icon, Sheet } from '../components/ui';
 
-function MoodChart({ points }: { points: { pre?: number; post?: number }[] }) {
-  const recent = points.slice(-14);
-  if (recent.length < 2) return null;
-  const W = 300, H = 110, P = 10;
-  const x = (i: number) => P + (i * (W - 2 * P)) / Math.max(1, recent.length - 1);
+const weekKey = (d = new Date()) => {
+  const t = new Date(d);
+  t.setHours(0, 0, 0, 0);
+  t.setDate(t.getDate() + 3 - ((t.getDay() + 6) % 7));
+  const w1 = new Date(t.getFullYear(), 0, 4);
+  return `${t.getFullYear()}-W${1 + Math.round(((t.getTime() - w1.getTime()) / 864e5 - 3 + ((w1.getDay() + 6) % 7)) / 7)}`;
+};
+
+/* ---------- interactive mood chart ---------- */
+function MoodChart({ sessions }: { sessions: { pre?: number; post?: number; startedAt: number }[] }) {
+  const [sel, setSel] = useState<number | null>(null);
+  const recent = sessions.filter((s) => s.post != null).slice(-14);
+  if (recent.length < 2) return <div style={{ color: 'var(--text-3)', fontSize: 13, textAlign: 'center', padding: 20 }}>Two finished sessions unlock your mood curve.</div>;
+  const W = 340, H = 150, P = 16;
+  const x = (i: number) => P + (i * (W - 2 * P)) / (recent.length - 1);
   const y = (v: number) => H - P - ((v - 1) * (H - 2 * P)) / 9;
-  const line = (key: 'pre' | 'post') =>
-    recent
-      .map((p, i) => ({ v: p[key], i }))
-      .filter((p) => p.v != null)
-      .map((p, idx) => `${idx === 0 ? 'M' : 'L'}${x(p.i).toFixed(1)},${y(p.v!).toFixed(1)}`)
-      .join(' ');
+  const pts = recent.map((p, i) => [x(i), y(p.post!)] as const);
+  const path = pts.map(([px, py], i) => `${i === 0 ? 'M' : 'L'}${px.toFixed(1)},${py.toFixed(1)}`).join(' ');
+  const area = `${path} L${pts.at(-1)![0].toFixed(1)},${H - P} L${pts[0][0].toFixed(1)},${H - P} Z`;
+  const s = sel != null ? recent[sel] : null;
+
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: 'auto', display: 'block' }}>
-      {[1, 5, 10].map((v) => (
-        <line key={v} x1={P} x2={W - P} y1={y(v)} y2={y(v)} stroke="rgba(244,239,234,0.07)" strokeWidth="1" />
-      ))}
-      <path d={line('pre')} fill="none" stroke="var(--text-3)" strokeWidth="2" strokeLinecap="round" strokeDasharray="1 5" />
-      <path d={line('post')} fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeLinecap="round" />
-      {recent.map((p, i) =>
-        p.post != null ? <circle key={i} cx={x(i)} cy={y(p.post)} r="3.2" fill="var(--accent)" /> : null,
+    <div style={{ position: 'relative' }}>
+      {s && (
+        <div className="viz-tip" style={{ left: x(sel!), top: y(s.post!) }}>
+          {new Date(s.startedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} · {s.pre ?? '–'} → {s.post}
+        </div>
       )}
-    </svg>
+      <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: 'auto', display: 'block' }}
+        onClick={(e) => {
+          const r = (e.currentTarget as SVGSVGElement).getBoundingClientRect();
+          const px = ((e.clientX - r.left) / r.width) * W;
+          let best = 0, bd = 1e9;
+          pts.forEach(([xx], i) => { const d = Math.abs(xx - px); if (d < bd) { bd = d; best = i; } });
+          setSel(sel === best ? null : best);
+        }}
+      >
+        {[1, 5, 10].map((v) => (
+          <g key={v}>
+            <line x1={P} x2={W - P} y1={y(v)} y2={y(v)} stroke="var(--line)" strokeWidth="1" />
+            <text x={W - P + 2} y={y(v) + 4} fontSize="9" fill="var(--text-3)">{v}</text>
+          </g>
+        ))}
+        <path d={area} fill="var(--accent)" opacity="0.10" />
+        <path d={path} fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+        {pts.map(([px, py], i) => (
+          <circle key={i} cx={px} cy={py} r={sel === i ? 6 : 4}
+            fill={sel === i ? 'var(--accent)' : 'var(--bg-raised)'}
+            stroke="var(--accent)" strokeWidth="2" style={{ transition: 'r 0.15s ease' }} />
+        ))}
+      </svg>
+      <div style={{ textAlign: 'center', fontSize: 11.5, color: 'var(--text-3)', marginTop: 2 }}>mood after each session — tap a point</div>
+    </div>
+  );
+}
+
+/* ---------- practice heatmap ---------- */
+function Heatmap({ grid }: { grid: { key: string; count: number; inFuture: boolean }[][] }) {
+  const [sel, setSel] = useState<{ key: string; count: number } | null>(null);
+  const CELL = 22, GAP = 5;
+  const W = grid.length * (CELL + GAP);
+  const H = 7 * (CELL + GAP);
+  const max = Math.max(1, ...grid.flat().map((c) => c.count));
+  return (
+    <div style={{ position: 'relative' }}>
+      {sel && (
+        <div className="viz-tip" style={{ left: '50%', top: -6 }}>
+          {new Date(sel.key).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} · {sel.count} exercise{sel.count === 1 ? '' : 's'}
+        </div>
+      )}
+      <div style={{ overflowX: 'auto' }}>
+        <svg width={W} height={H} style={{ display: 'block', margin: '0 auto' }}>
+          {grid.map((col, ci) => col.map((c, ri) => (
+            <rect
+              key={c.key}
+              className="heat-cell"
+              x={ci * (CELL + GAP)} y={ri * (CELL + GAP)} width={CELL} height={CELL} rx={6}
+              fill={c.count === 0 ? 'var(--bg-high)' : 'var(--accent)'}
+              opacity={c.inFuture ? 0.15 : c.count === 0 ? 1 : 0.35 + 0.65 * (c.count / max)}
+              onClick={() => !c.inFuture && setSel(sel?.key === c.key ? null : { key: c.key, count: c.count })}
+            />
+          )))}
+        </svg>
+      </div>
+      <div style={{ textAlign: 'center', fontSize: 11.5, color: 'var(--text-3)', marginTop: 6 }}>last 12 weeks of practice — tap a day</div>
+    </div>
+  );
+}
+
+/* ---------- topic bars ---------- */
+function TopicBars({ topics }: { topics: [string, number][] }) {
+  if (!topics.length) return <div style={{ color: 'var(--text-3)', fontSize: 13, textAlign: 'center', padding: 20 }}>Topics you work on will appear here.</div>;
+  const max = topics[0][1];
+  return (
+    <div className="stack" style={{ gap: 10 }}>
+      {topics.slice(0, 6).map(([t, n]) => (
+        <div key={t} className="row" style={{ gap: 10 }}>
+          <span style={{ width: 120, minWidth: 120, fontSize: 13, color: 'var(--text-2)', textAlign: 'right' }}>{t}</span>
+          <div style={{ flex: 1, height: 20, borderRadius: 10, background: 'var(--bg-high)', overflow: 'hidden' }}>
+            <div style={{ height: '100%', width: `${(100 * n) / max}%`, background: 'var(--accent)', opacity: 0.8, borderRadius: 10, transition: 'width 0.5s var(--spring)' }} />
+          </div>
+          <span style={{ width: 20, fontSize: 12.5, fontWeight: 600, color: 'var(--text-2)' }}>{n}</span>
+        </div>
+      ))}
+    </div>
   );
 }
 
 export default function Progress({ onSettings, onOpenWins }: { onSettings: () => void; onOpenWins: () => void }) {
   const state = useStore((s) => s);
-  const done = completedSessions(state);
-  const streak = streakDays(state);
-  const hw = state.homework;
-  const hwDone = hw.filter((h) => h.status === 'done').length;
-  const hwRate = hw.length ? Math.round((100 * hwDone) / hw.filter((h) => h.status !== 'pending').length || 0) : 0;
-  const minutes = Math.round(done.reduce((a, s) => a + ((s.endedAt ?? s.startedAt) - s.startedAt), 0) / 60000);
+  const [view, setView] = useState<'mood' | 'practice' | 'topics'>('mood');
+  const [letter, setLetter] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
+  const done = completedSessions(state);
+  const sStreak = streakDays(state);
+  const pStreak = practiceStreak(state.activityLogs, Date.now());
+  const minutes = Math.round(done.reduce((a, s) => a + ((s.endedAt ?? s.startedAt) - s.startedAt), 0) / 60000);
+  const grid = useMemo(() => heatGrid(state.activityLogs, Date.now()), [state.activityLogs]);
   const topics = useMemo(() => {
     const m = new Map<string, number>();
     done.forEach((s) => s.topics.forEach((t) => m.set(t, (m.get(t) ?? 0) + 1)));
-    return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
+    return [...m.entries()].sort((a, b) => b[1] - a[1]);
   }, [done]);
+  const wins = useMemo(() => [
+    ...done.flatMap((s) => s.wins),
+    ...state.activityLogs.filter((l) => l.activityId === 'win-log' && l.note).map((l) => (l.note ?? '').split('\n').slice(1).join(' ').trim()),
+  ].filter(Boolean), [done, state.activityLogs]);
 
-  const journalWins = useMemo(
-    () => state.activityLogs
-      .filter((l) => l.activityId === 'win-log' && l.note)
-      .slice(-4)
-      .map((l) => (l.note ?? '').split('\n').slice(1).join(' ').trim())
-      .filter(Boolean),
-    [state.activityLogs],
-  );
-  const wins = useMemo(() => [...done.flatMap((s) => s.wins), ...journalWins].slice(-6).reverse(), [done, journalWins]);
-  const pStreak = practiceStreak(state.activityLogs, Date.now());
-  const activitiesDone = state.activityLogs.length;
-  const favActivity = useMemo(() => {
-    const m = new Map<string, number>();
-    state.activityLogs.forEach((l) => m.set(l.activityId, (m.get(l.activityId) ?? 0) + 1));
-    const top = [...m.entries()].sort((a, b) => b[1] - a[1])[0];
-    return top ? byId(top[0])?.title : null;
-  }, [state.activityLogs]);
-  const moods = done.map((s) => ({ pre: s.moodPre, post: s.moodPost }));
-  const lifted = done.filter((s) => s.moodPre != null && s.moodPost != null);
-  const avgLift = lifted.length
-    ? (lifted.reduce((a, s) => a + (s.moodPost! - s.moodPre!), 0) / lifted.length).toFixed(1)
-    : null;
+  const wk = weekKey();
+  const cached = state.letters.find((l) => l.weekKey === wk);
+
+  const openLetter = async () => {
+    if (cached) { setLetter(cached.text); return; }
+    setBusy(true);
+    try {
+      const text = await weeklyLetter();
+      addLetter({ weekKey: wk, text, createdAt: Date.now() });
+      setLetter(text);
+    } catch {
+      setLetter("I couldn't finish this week's letter just now — try again in a moment.");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
-    <div className="screen fade-in stack" style={{ gap: 18 }}>
+    <div className="screen fade-in stack" style={{ gap: 20 }}>
       <div className="spread">
         <h1 style={{ fontSize: 24 }}>Progress</h1>
         <button className="icon-btn" onClick={onSettings} aria-label="Settings"><Icon name="gear" /></button>
       </div>
 
-      <div className="stat-row">
-        <div className="card stat">
-          <div className="v">{done.length}</div>
-          <div className="k">sessions</div>
-        </div>
-        <div className="card stat">
-          <div className="v">{streak}</div>
-          <div className="k">day streak</div>
-        </div>
-        <div className="card stat">
-          <div className="v">{minutes < 60 ? `${minutes}m` : `${(minutes / 60).toFixed(1)}h`}</div>
-          <div className="k">time in session</div>
-        </div>
-        <div className="card stat">
-          <div className="v">{avgLift != null ? (Number(avgLift) >= 0 ? `+${avgLift}` : avgLift) : '—'}</div>
-          <div className="k">avg mood lift</div>
-        </div>
-        <div className="card stat">
-          <div className="v">{activitiesDone}</div>
-          <div className="k">exercises done</div>
-        </div>
-        <div className="card stat">
-          <div className="v">{pStreak}</div>
-          <div className="k">practice streak</div>
-        </div>
+      <div className="row stagger" style={{ justifyContent: 'space-between', padding: '0 4px' }}>
+        <div className="hero-stat center"><div className="v">{done.length}</div><div className="k">sessions</div></div>
+        <div className="hero-stat center"><div className="v">{sStreak}</div><div className="k">day streak</div></div>
+        <div className="hero-stat center"><div className="v">{state.activityLogs.length}</div><div className="k">exercises</div></div>
+        <div className="hero-stat center"><div className="v">{minutes < 60 ? `${minutes}m` : `${(minutes / 60).toFixed(1)}h`}</div><div className="k">together</div></div>
       </div>
 
-      {favActivity && (
+      {(done.length > 0 || state.activityLogs.length > 0) && (
+        <button className="card-hero spread" style={{ textAlign: 'left' }} onClick={openLetter} disabled={busy}>
+          <div>
+            <div className="t-title" style={{ fontSize: 16.5 }}>{busy ? 'Elena is writing…' : 'This week, from Dr. Elena'}</div>
+            <div style={{ color: 'var(--text-2)', fontSize: 12.5, marginTop: 2 }}>A short letter about your week</div>
+          </div>
+          <Icon name="chevR" size={18} />
+        </button>
+      )}
+
+      <div className="seg" role="tablist">
+        {(['mood', 'practice', 'topics'] as const).map((v) => (
+          <button key={v} className={view === v ? 'on' : ''} onClick={() => setView(v)} role="tab" aria-selected={view === v}>
+            {v === 'mood' ? 'Mood' : v === 'practice' ? 'Practice' : 'Topics'}
+          </button>
+        ))}
+      </div>
+
+      <div className="card" key={view}>
+        {view === 'mood' && <MoodChart sessions={done.map((s) => ({ pre: s.moodPre, post: s.moodPost, startedAt: s.startedAt }))} />}
+        {view === 'practice' && <Heatmap grid={grid} />}
+        {view === 'topics' && <TopicBars topics={topics} />}
+      </div>
+
+      {pStreak > 0 && (
         <div className="card spread">
-          <span style={{ color: 'var(--text-2)', fontSize: 14 }}>Most practiced</span>
-          <span style={{ fontWeight: 600, fontSize: 14 }}>{favActivity}</span>
-        </div>
-      )}
-
-      {moods.filter((m) => m.post != null).length >= 2 && (
-        <div className="stack" style={{ gap: 10 }}>
-          <div className="label">Mood, session by session</div>
-          <div className="card">
-            <MoodChart points={moods} />
-            <div className="row" style={{ justifyContent: 'center', gap: 18, marginTop: 8, fontSize: 11.5, color: 'var(--text-3)' }}>
-              <span className="row" style={{ gap: 6 }}>
-                <span style={{ width: 14, height: 0, borderTop: '2px dashed var(--text-3)' }} /> before
-              </span>
-              <span className="row" style={{ gap: 6 }}>
-                <span style={{ width: 14, height: 2, background: 'var(--accent)', borderRadius: 1 }} /> after
-              </span>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {hw.length > 0 && (
-        <div className="stack" style={{ gap: 10 }}>
-          <div className="label">Practice between sessions</div>
-          <div className="card stack" style={{ gap: 10 }}>
-            <div className="spread">
-              <span style={{ fontSize: 14, color: 'var(--text-2)' }}>{hwDone} of {hw.length} completed</span>
-              <span style={{ fontWeight: 600, color: 'var(--good)' }}>{Number.isFinite(hwRate) ? `${hwRate}%` : '—'}</span>
-            </div>
-            <div style={{ height: 6, borderRadius: 3, background: 'var(--bg-high)', overflow: 'hidden' }}>
-              <div style={{ height: '100%', width: `${hw.length ? (100 * hwDone) / hw.length : 0}%`, background: 'var(--accent-grad)', borderRadius: 3, transition: 'width 0.4s ease' }} />
-            </div>
-          </div>
-        </div>
-      )}
-
-      {topics.length > 0 && (
-        <div className="stack" style={{ gap: 10 }}>
-          <div className="label">What you've worked on</div>
-          <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
-            {topics.map(([t, n]) => (
-              <span key={t} className="chip">{t}{n > 1 ? ` · ${n}` : ''}</span>
-            ))}
-          </div>
+          <span style={{ fontSize: 14, color: 'var(--text-2)' }}>Practice streak</span>
+          <span className="chip on" style={{ gap: 5 }}><Icon name="flame" size={14} /> {pStreak} day{pStreak > 1 ? 's' : ''}</span>
         </div>
       )}
 
       {wins.length > 0 && (
-        <div className="stack" style={{ gap: 10 }}>
-          <button className="spread" style={{ textAlign: 'left' }} onClick={onOpenWins}>
-            <span className="label">Wins worth keeping</span>
-            <span style={{ color: 'var(--text-3)', fontSize: 11.5 }}>See all ›</span>
-          </button>
-          <div className="card stack" style={{ gap: 10 }}>
-            {wins.map((w, i) => (
-              <div key={i} className="row" style={{ gap: 10, alignItems: 'flex-start' }}>
-                <span style={{ color: 'var(--good)', marginTop: 1 }}>✦</span>
-                <span style={{ fontSize: 14, color: 'var(--text-2)', lineHeight: 1.5 }}>{w}</span>
-              </div>
-            ))}
+        <button className="card spread" style={{ textAlign: 'left' }} onClick={onOpenWins}>
+          <div className="row" style={{ gap: 10 }}>
+            <span style={{ color: 'var(--good)' }}>✦</span>
+            <span style={{ fontSize: 14.5, fontWeight: 600 }}>{wins.length} win{wins.length > 1 ? 's' : ''} worth keeping</span>
           </div>
-        </div>
+          <span style={{ color: 'var(--text-3)', fontSize: 11.5 }}>See all ›</span>
+        </button>
       )}
 
-      {done.length === 0 && (
+      {done.length === 0 && state.activityLogs.length === 0 && (
         <div className="card center" style={{ padding: 36, gap: 8 }}>
           <div style={{ fontFamily: 'var(--font-display)', fontSize: 18 }}>Nothing to show yet</div>
           <div style={{ color: 'var(--text-3)', fontSize: 13.5 }}>Your first session starts the story.</div>
         </div>
+      )}
+
+      {letter && (
+        <Sheet onClose={() => setLetter(null)}>
+          <div className="stack" style={{ gap: 14 }}>
+            <h2 style={{ fontSize: 20, textAlign: 'center' }}>This week</h2>
+            <div style={{ fontSize: 15, lineHeight: 1.7, color: 'var(--text-2)', whiteSpace: 'pre-wrap' }}>{letter}</div>
+            <div style={{ textAlign: 'right', fontFamily: 'var(--font-display)', fontSize: 15 }}>— Dr. Elena</div>
+            <button className="btn btn-primary" onClick={() => setLetter(null)}>Close</button>
+          </div>
+        </Sheet>
       )}
     </div>
   );

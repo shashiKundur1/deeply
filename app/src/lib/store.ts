@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import type { AppState, Session, Homework, ScheduleRule, Profile, ActivityLogEntry, PracticeReminder } from './types';
+import type { AppState, Session, Homework, ScheduleRule, Profile, ActivityLogEntry, PracticeReminder, WeeklyLetter } from './types';
 import { DEFAULT_VOICE } from './env';
 
 const KEY = 'deeply.state.v1';
@@ -21,6 +21,7 @@ const defaults: AppState = {
   homework: [],
   activityLogs: [],
   practiceReminder: { enabled: true, hour: 8, minute: 30 },
+  letters: [],
 };
 
 function load(): AppState {
@@ -106,6 +107,10 @@ export function saveScheduleRule(rule: ScheduleRule) {
 
 export function deleteScheduleRule(id: string) {
   setState((s) => ({ schedule: s.schedule.filter((r) => r.id !== id) }));
+}
+
+export function addLetter(letter: WeeklyLetter) {
+  setState((s) => ({ letters: [...s.letters.filter((l) => l.weekKey !== letter.weekKey), letter] }));
 }
 
 export function addActivityLog(entry: ActivityLogEntry) {

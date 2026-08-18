@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Haven</string>
-    <string name="title_activity_main">Haven</string>
-    <string name="package_name">com.turnix.haven</string>
-    <string name="custom_url_scheme">com.turnix.haven</string>
+    <string name="app_name">Deeply</string>
+    <string name="title_activity_main">Deeply</string>
+    <string name="package_name">com.turnix.deeply</string>
+    <string name="custom_url_scheme">com.turnix.deeply</string>
 </resources>

@@ -1,4 +1,4 @@
-package com.turnix.haven;
+package com.turnix.deeply;
 
 import com.getcapacitor.BridgeActivity;
 

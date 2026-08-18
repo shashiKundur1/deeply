@@ -19,6 +19,20 @@ function fmtDate(ts: number): string {
   return new Date(ts).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
+/** Pick today's session topic: next focus -> open homework -> goal rotation. */
+export function pickTopic(): string {
+  const s = getState();
+  const done = s.sessions.filter((x) => x.endedAt);
+  const last = done[done.length - 1];
+  if (last?.nextFocus) return last.nextFocus;
+  const hw = s.homework.find((h) => h.status === 'pending');
+  if (hw) return `How the "${hw.title.toLowerCase()}" practice has been going`;
+  if (s.profile.goals.length) {
+    return s.profile.goals[done.length % s.profile.goals.length];
+  }
+  return 'Whatever feels most alive for you today';
+}
+
 export function buildSystem(session: Session, memories: string[]): string {
   const s = getState();
   const name = s.profile.name || 'there';
@@ -64,6 +78,12 @@ export function buildSystem(session: Session, memories: string[]): string {
 
   if (session.notes) {
     parts.push(`YOUR RUNNING NOTES FROM EARLIER IN THIS SAME SESSION (context for what was already covered):\n${session.notes}`);
+  }
+
+  if (session.topic) {
+    parts.push(
+      `TODAY'S TOPIC (announce it naturally in your opening — "I thought today we might focus on..." — then hold it LOOSELY; if the client brings something more alive, follow them without hesitation): ${session.topic}`,
+    );
   }
 
   if (session.moodPre != null) parts.push(`${name} rated their mood ${session.moodPre}/10 at the start of this session.`);
@@ -123,6 +143,26 @@ export async function refreshNotes(session: Session): Promise<string> {
   } catch {
     return session.notes ?? '';
   }
+}
+
+/** Warm weekly letter from Dr. Elena, grounded in the week's real data. */
+export async function weeklyLetter(): Promise<string> {
+  const s = getState();
+  const weekAgo = Date.now() - 7 * 864e5;
+  const sessions = s.sessions.filter((x) => x.endedAt && x.startedAt > weekAgo);
+  const practice = s.activityLogs.filter((l) => l.ts > weekAgo);
+  const hwDone = s.homework.filter((h) => h.resolvedAt && h.resolvedAt > weekAgo && h.status === 'done');
+  const facts = [
+    `${sessions.length} session(s): ${sessions.map((x) => `${x.topics.join('/') || 'general'} (mood ${x.moodPre ?? '?'}→${x.moodPost ?? '?'})`).join('; ') || 'none'}`,
+    `${practice.length} practice exercises completed`,
+    `homework done: ${hwDone.map((h) => h.title).join(', ') || 'none'}`,
+    `wins: ${sessions.flatMap((x) => x.wins).join('; ') || 'none recorded'}`,
+  ].join('\n');
+  const j = await geminiJson<{ letter: string }>(
+    `You are Dr. Elena writing a short private end-of-week letter to your client ${s.profile.name || 'your client'}. Warm, specific, plain-spoken, no headers, no bullet lists, 90-130 words, spoken-page tone. Ground every sentence in the real facts given — never invent events. End with one gentle intention for next week. Return JSON {"letter": string}.`,
+    `THIS WEEK'S REAL DATA:\n${facts}`,
+  );
+  return j.letter;
 }
 
 export interface SessionWrap {

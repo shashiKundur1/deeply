@@ -4,7 +4,7 @@ import { getState, upsertSession, addHomework, uid, useStore } from '../lib/stor
 import { LiveStt } from '../lib/deepgram';
 import { Speaker, sentenceChunks } from '../lib/cartesia';
 import {
-  counselorTurn, crisisCheck, CRISIS_RESPONSE, memorizeExchange, recallFor, refreshNotes, wrapUpSession,
+  counselorTurn, crisisCheck, CRISIS_RESPONSE, memorizeExchange, recallFor, refreshNotes, wrapUpSession, pickTopic,
 } from '../lib/counselor';
 import { SessionEngine, type TalkState } from '../lib/engine';
 import { remember } from '../lib/mem0';
@@ -25,7 +25,11 @@ const stateLabel: Record<TalkState, string> = {
 
 function newSession(): Session {
   const first = !getState().sessions.some((x) => x.endedAt);
-  return { id: uid(), startedAt: Date.now(), topics: [], wins: [], messages: [], kind: first ? 'intake' : 'regular' };
+  return {
+    id: uid(), startedAt: Date.now(), topics: [], wins: [], messages: [],
+    kind: first ? 'intake' : 'regular',
+    topic: first ? undefined : pickTopic(),
+  };
 }
 
 export default function SessionScreen({ onExit, resume }: { onExit: () => void; resume?: Session }) {
@@ -219,7 +223,7 @@ export default function SessionScreen({ onExit, resume }: { onExit: () => void; 
         </button>
         <div className="talk-head-name">
           <div className="t1">Dr. Elena</div>
-          <div className="t2">{resume ? 'Resumed session' : session.kind === 'intake' ? 'First session' : 'Private session'}</div>
+          <div className="t2">{resume ? 'Resumed session' : session.kind === 'intake' ? 'First session' : session.topic ? `Today: ${session.topic.length > 34 ? session.topic.slice(0, 32) + '…' : session.topic}` : 'Private session'}</div>
         </div>
         {phase === 'live' ? (
           <button className="icon-btn" onClick={endSession} aria-label="End session">
@@ -284,6 +288,11 @@ export default function SessionScreen({ onExit, resume }: { onExit: () => void; 
           <div className="stack" style={{ gap: 18 }}>
             <div className="center" style={{ gap: 6 }}>
               <h2 style={{ fontSize: 21 }}>Before we start</h2>
+              {session.topic && (
+                <div style={{ color: 'var(--text-2)', fontSize: 13.5, lineHeight: 1.5, maxWidth: 300 }}>
+                  Today's focus: <span style={{ color: 'var(--accent)', fontWeight: 600 }}>{session.topic}</span>
+                </div>
+              )}
               <div style={{ color: 'var(--text-2)', fontSize: 14 }}>How are you feeling right now?</div>
             </div>
             <MoodScale onPick={begin} />

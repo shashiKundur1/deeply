@@ -49,6 +49,7 @@ export interface Session {
   wins: string[];
   nextFocus?: string;
   riskFlag?: boolean;
+  topic?: string;
   messages: ChatMsg[];
   kind: 'intake' | 'regular';
 }
@@ -66,6 +67,12 @@ export interface PracticeReminder {
   minute: number;
 }
 
+export interface WeeklyLetter {
+  weekKey: string; // e.g. 2026-W34
+  text: string;
+  createdAt: number;
+}
+
 export interface AppState {
   profile: Profile;
   schedule: ScheduleRule[];
@@ -73,4 +80,5 @@ export interface AppState {
   homework: Homework[];
   activityLogs: ActivityLogEntry[];
   practiceReminder: PracticeReminder;
+  letters: WeeklyLetter[];
 }

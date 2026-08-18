@@ -1,10 +1,10 @@
 apply plugin: 'com.android.application'
 
 android {
-    namespace = "com.turnix.haven"
+    namespace = "com.turnix.deeply"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.turnix.haven"
+        applicationId "com.turnix.deeply"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
