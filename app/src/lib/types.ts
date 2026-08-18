@@ -7,6 +7,9 @@ export interface Profile {
   speakReplies: boolean;
   sounds: boolean;
   theme: 'dawn' | 'sage' | 'dusk' | 'midnight';
+  voiceProvider: 'rime' | 'cartesia';
+  /** Optional user-supplied API keys that override the bundled ones. */
+  apiKeys?: { RIME_API_KEY?: string; CARTESIA_API_KEY?: string; GEMINI_API_KEY?: string; DEEPGRAM_API_KEY?: string; MEM0_API_KEY?: string };
   userId: string; // mem0 user id
 }
 

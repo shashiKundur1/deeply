@@ -3,6 +3,8 @@ import type { Session } from '../lib/types';
 import { getState, upsertSession, addHomework, uid, useStore } from '../lib/store';
 import { LiveStt } from '../lib/deepgram';
 import { Speaker, sentenceChunks } from '../lib/cartesia';
+import { ENV } from '../lib/env';
+import { RimeVoice, stripTags } from '../emotion-engine-rime';
 import {
   counselorTurn, crisisCheck, CRISIS_RESPONSE, memorizeExchange, recallFor, refreshNotes, wrapUpSession, pickTopic,
 } from '../lib/counselor';
@@ -57,7 +59,7 @@ export default function SessionScreen({ onExit, resume }: { onExit: () => void; 
   const [, bump] = useState(0);
 
   const engineRef = useRef<SessionEngine | null>(null);
-  const speakerRef = useRef<Speaker | null>(null);
+  const speakerRef = useRef<Speaker | RimeVoice | null>(null);
   const sttRef = useRef<LiveStt | null>(null);
   const logRef = useRef<HTMLDivElement>(null);
   const pinnedRef = useRef(true);
@@ -67,7 +69,14 @@ export default function SessionScreen({ onExit, resume }: { onExit: () => void; 
   /* ---- engine + adapters, created once ---- */
   if (!engineRef.current) {
     const session = resume ?? newSession();
-    const speaker = new Speaker(voiceId);
+    const profile = getState().profile;
+    const speaker = profile.voiceProvider === 'cartesia'
+      ? new Speaker(voiceId)
+      : new RimeVoice({ apiKey: ENV.RIME_API_KEY, speaker: profile.voiceId });
+    if (speaker instanceof RimeVoice) {
+      speaker.setListener(profile.name);
+      speaker.onQuotaError = () => setToast('Voice credits ran out. Add a key in Settings, or switch voice engine.');
+    }
     speakerRef.current = speaker;
     engineRef.current = new SessionEngine({
       session,
@@ -259,9 +268,9 @@ export default function SessionScreen({ onExit, resume }: { onExit: () => void; 
         }}
       >
         {session.messages.map((m, i) => (
-          <div key={i} className={`msg ${m.role === 'user' ? 'user' : 'elena'}`}>{withDialLinks(m.text)}</div>
+          <div key={i} className={`msg ${m.role === 'user' ? 'user' : 'elena'}`}>{withDialLinks(stripTags(m.text))}</div>
         ))}
-        {liveReply && <div className="msg elena">{liveReply}</div>}
+        {liveReply && <div className="msg elena">{stripTags(liveReply)}</div>}
         {interim && <div className="msg user interim">{interim}</div>}
         {toast && <div className="msg sys">{toast}</div>}
       </div>

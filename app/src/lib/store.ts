@@ -14,6 +14,7 @@ const defaults: AppState = {
     speakReplies: true,
     sounds: true,
     theme: 'dawn',
+    voiceProvider: 'rime',
     userId: 'shashi',
   },
   schedule: [],

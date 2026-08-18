@@ -10,7 +10,7 @@ for t in engine activities notifyplan core; do
   node $t.test.mjs || fail=1
 done
 if [ "$1" = "live" ]; then
-  for t in kb kb-probes kbchat emotion; do
+  for t in kb kb-probes kbchat emotion comms prosody prosody-scale emotion-tags tag-regression voice-path; do
     echo "── $t (live)"
     node $t.test.mjs || fail=1
   done

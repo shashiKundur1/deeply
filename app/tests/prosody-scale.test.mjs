@@ -2,7 +2,7 @@
 // Proves correctness invariants hold across the whole space, and that shaping is
 // fast enough to run inline on every streamed sentence.
 import { app, reporter } from './harness.mjs';
-const P = app.prosody;
+const P = app.emotion;
 const R = reporter('prosody-scale');
 
 /* ───────── deterministic script generator ───────── */
@@ -85,8 +85,8 @@ for (let i = 0; i < scripts.length; i++) {
   registerCounts[d.register] = (registerCounts[d.register] ?? 0) + 1;
 
   const normalize = (x) => x.replace(/(?<=\d) (?=\d)/g, '').replace(/\s+/g, ' ').trim();
-  if (normalize(P.stripPauses(d.text)) === normalize(s.elena)) wordsPreserved++;
-  else if (failures.length < 3) failures.push({ i, why: 'words altered', got: P.stripPauses(d.text) });
+  if (normalize(P.stripMarkup(d.text)) === normalize(s.elena)) wordsPreserved++;
+  else if (failures.length < 3) failures.push({ i, why: 'words altered', got: P.stripMarkup(d.text) });
 
   if (/^(?:<\d{2,4}>|[^<>])*$/.test(d.text.replace(/<\d{2,4}>/g, ''))) tagWellFormed++;
   if (!/^\s*<\d{2,4}>/.test(d.text)) noLeadingTag++;
@@ -104,7 +104,7 @@ for (let i = 0; i < scripts.length; i++) {
   if (nb <= na) idempotent++;
   else if (idemMiss.length < 2) idemMiss.push({ na, nb, orig: d.text.slice(0, 170), again: again.text.slice(0, 170) });
 
-  if (/9152987821/.test(s.elena)) { numbersSeen++; if (/9 1 5 2 9 8 7 8 2 1/.test(d.text)) numbersSpaced++; }
+  if (/9152987821/.test(s.elena)) { numbersSeen++; if (/9152 9878 21/.test(d.text)) numbersSpaced++; }
 }
 const elapsedMs = Number(process.hrtime.bigint() - t0) / 1e6;
 
@@ -145,6 +145,6 @@ const bigD = P.shape(long, 'grounding', { name: 'Shashi', clientWords: new Set([
 const bigMs = Number(process.hrtime.bigint() - t2) / 1e6;
 R.metric('worst-case long turn (60 sentences)', Number(bigMs.toFixed(2)));
 R.check('long turn stays under 25ms', bigMs < 25, `${bigMs.toFixed(2)}ms`);
-R.check('long turn words preserved', P.stripPauses(bigD.text) === long.replace(/\s+/g, ' ').trim());
+R.check('long turn words preserved', P.stripMarkup(bigD.text) === long.replace(/\s+/g, ' ').trim());
 
 process.exit(R.done() ? 1 : 0);

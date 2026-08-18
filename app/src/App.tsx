@@ -3,6 +3,7 @@ import { useStore, unfinishedSession, getState } from './lib/store';
 import type { Session } from './lib/types';
 import { syncNotifications } from './lib/notify';
 import { initBackNav, minimize } from './lib/backnav';
+import { overrideKeys } from './lib/env';
 import { Capacitor } from '@capacitor/core';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { Icon } from './components/ui';
@@ -35,6 +36,11 @@ export default function App() {
   const [showSettings, setShowSettings] = useState(false);
   const [detail, setDetail] = useState<Detail>(null);
   const [playing, setPlaying] = useState<ActivityDef | null>(null);
+
+  const apiKeys = useStore((s) => s.profile.apiKeys);
+  useEffect(() => {
+    if (apiKeys) overrideKeys(apiKeys);
+  }, [apiKeys]);
 
   useEffect(() => {
     if (onboarded) void syncNotifications();

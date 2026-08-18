@@ -14,8 +14,15 @@ export interface SpeakPort {
   warmup(): Promise<void> | void;
   beginUtterance(): Promise<void>;
   say(sentence: string, isLast: boolean): Promise<void>;
+  /** Optional: speak text containing inline emotion tags. */
+  sayTagged?(text: string, isLast: boolean): Promise<void>;
   waitUntilDone(): Promise<void>;
   stop(): void;
+  /**
+   * Optional: the client's most recent words, so the speaker can choose an
+   * emotional register for delivery before the turn is spoken.
+   */
+  setContext?(clientText: string): void;
 }
 
 export type EngineEvent =
@@ -202,6 +209,7 @@ export class SessionEngine {
     if (!this.speakEnabled() || !this.speaker) return;
     const myTurn = ++this.turn;
     this.busy = true;
+    this.speaker?.setContext?.('crisis'); // deterministic: the firm register
     this.setState('speaking'); // before any await, so barge-in works from the first moment
     try {
       await this.speaker.beginUtterance();
@@ -230,6 +238,10 @@ export class SessionEngine {
 
     const speak = this.speakEnabled() && this.speaker != null;
     const speaker = this.speaker;
+    if (speak && speaker?.setContext) {
+      const lastUser = [...this.session.messages].reverse().find((m) => m.role === 'user');
+      speaker.setContext(lastUser?.text ?? '');
+    }
     const sb = { text: '' };
     let spoke = false;
 
@@ -253,7 +265,7 @@ export class SessionEngine {
             sb.text += delta;
             for (const sent of this.io.sentenceChunks(sb)) {
               spoke = true;
-              void speaker.say(sent, false);
+              void (speaker.sayTagged ? speaker.sayTagged(sent, false) : speaker.say(sent, false));
             }
           }
         },
@@ -267,7 +279,7 @@ export class SessionEngine {
     if (speak && speaker) {
       for (const sent of this.io.sentenceChunks(sb, true)) {
         spoke = true;
-        void speaker.say(sent, false);
+        void (speaker.sayTagged ? speaker.sayTagged(sent, false) : speaker.say(sent, false));
       }
       if (spoke) {
         void speaker.say(' ', true);

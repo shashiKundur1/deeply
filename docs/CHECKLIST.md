@@ -84,6 +84,25 @@ Everything asked + should-haves. Checked = built AND program-level tested.
 - [x] Deepgram key rotated to the new one; ElevenLabs dropped entirely (payment issue) — sounds are code-synthesized
 - [x] Live suites wired: ./tests/run.sh live → kb, kb-probes, kbchat, emotion
 
+## Round 6: the voice (asked)
+- [x] Rime replaces Cartesia as the default engine (Cartesia kept as a fallback, switchable in Settings)
+- [x] Your own API keys enterable in Settings for every service, stored on device, overriding the built-ins
+- [x] `emotion-engine-rime`: a standalone, dependency-free module you can drop into any future app
+- [x] Emotion map: 6 counseling registers with acoustic values derived from the speech literature, each with its rationale
+- [x] Full ElevenLabs-style tag vocabulary mapped: 209 tags, 121 honestly supported, 88 approximated with what is lost documented
+- [x] Word-level precision: emphasis by syllable lengthening (the linguistically correct method), pauses only where English licenses a phrase boundary
+- [x] Inline tags parsed into spans, combining, case-insensitive, malformed input safe
+- [x] Elena uses a curated 10-tag subset, at most one per reply
+- [x] Tags stripped from the transcript you read; only the voice hears them
+- [x] Custom pronunciations for clinical terms and Indian names
+- [x] Helpline numbers grouped for dictation and tappable to dial
+
+## Testing this round (all programmatic)
+- [x] prosody 46, prosody-scale 14 (3000 generated scripts), emotion-tags 53 (every emotion, several ways)
+- [x] voice-path 21 (engine to register to shaped audio), tag-regression 8 (live model output end to end)
+- [x] comms 29 (every service: shape, latency budget, failure degradation)
+- [x] Real audio verification throughout: sad 2.57s vs happy 2.11s vs deeply sorrowful 3.09s on the same sentence
+
 ## Later / gated
 - [ ] Figma workflow (screens + connections via Figma MCP)
 - [ ] Competitive-app feature pass (research running)

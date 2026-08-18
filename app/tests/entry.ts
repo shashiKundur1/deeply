@@ -7,4 +7,4 @@ export * as counselor from '../src/lib/counselor';
 export * as cartesia from '../src/lib/cartesia';
 export * as kb from '../src/lib/kb';
 export * as knowledge from '../src/lib/knowledge';
-export * as prosody from '../src/lib/prosody';
+export * as emotion from '../src/emotion-engine-rime';
