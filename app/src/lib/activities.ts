@@ -189,7 +189,17 @@ export interface ActivityLog {
   note?: string;
 }
 
-export const byId = (id: string): ActivityDef | undefined => ACTIVITIES.find((a) => a.id === id);
+/**
+ * Exercises Elena wrote for this client. They live in the store, which already
+ * imports this module, so they are handed down here rather than imported back up.
+ */
+let authored: ActivityDef[] = [];
+export const setAuthoredActivities = (list: ActivityDef[]) => { authored = list ?? []; };
+
+/** The built-in library plus anything Elena wrote. */
+export const allActivities = (): ActivityDef[] => [...ACTIVITIES, ...authored];
+
+export const byId = (id: string): ActivityDef | undefined => allActivities().find((a) => a.id === id);
 
 export const dateKey = (ts: number): string => {
   const d = new Date(ts);

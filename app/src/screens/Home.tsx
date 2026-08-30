@@ -1,7 +1,6 @@
 import { useMemo } from 'react';
-import { useStore, setHomeworkStatus, streakDays, completedSessions, unfinishedSession } from '../lib/store';
+import { useStore, streakDays, completedSessions, unfinishedSession } from '../lib/store';
 import { dailyPlan, dateKey, completedToday } from '../lib/activities';
-import { syncNotifications } from '../lib/notify';
 import { Icon } from '../components/ui';
 import portrait from '../assets/elena.jpg';
 
@@ -124,11 +123,6 @@ export default function Home({ onTalk, onNew, onPractice, onSettings, onOpenSess
           </button>
           {hwDue.map((h) => (
             <div key={h.id} className="card row" style={{ gap: 14, padding: 15 }}>
-              <button
-                className="task-check"
-                aria-label="Mark done"
-                onClick={() => { setHomeworkStatus(h.id, 'done'); void syncNotifications(); }}
-              />
               <div style={{ flex: 1 }}>
                 <div style={{ fontWeight: 600, fontSize: 14.5 }}>{h.title}</div>
                 <div style={{ color: 'var(--text-2)', fontSize: 13, marginTop: 3, lineHeight: 1.5 }}>{h.detail}</div>

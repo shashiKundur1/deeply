@@ -1,9 +1,13 @@
 import { geminiStream, geminiJson, type GemMsg } from './gemini';
-import { recall, remember } from './mem0';
+import { recall as mem0Recall } from './mem0';
+import { learnFromExchange, memoryBlock, noteWhileSpeaking, migrateFromMem0, factCount } from './memory';
+import { matrixBlock } from './personality';
+import { briefBlock } from './agent';
 import { kbRecall, type KbHit } from './kb';
 import { getState } from './store';
 import type { Session } from './types';
 import { TONE_GUIDE, PERSONA, SESSION_STRUCTURE, SEXUAL_PSYCH, TECHNIQUES, CLINICAL_REASONING, EMOTION_BALANCE, SAFETY } from './knowledge';
+import { allDomains, missingDomains, coverage } from './intake';
 import { ACTIVITIES } from './activities';
 
 const VERBATIM_TURNS = 40; // recent messages kept word-for-word; older turns live in rolling notes
@@ -35,11 +39,55 @@ export function pickTopic(): string {
   return 'Whatever feels most alive for you today';
 }
 
+/**
+ * What the client has actually practised in the app. Elena gets this every turn so
+ * she can notice real effort and real drift on her own, instead of asking whether
+ * they did the homework and taking their word for it.
+ */
+function practiceReport(s: ReturnType<typeof getState>, name: string): string {
+  const DAY = 86400000;
+  const now = Date.now();
+  const logs = s.activityLogs;
+  const title = (id: string) => ACTIVITIES.find((a) => a.id === id)?.title ?? id;
+
+  if (!logs.length) {
+    return `PRACTICE HISTORY (real data from the app): ${name} has not completed a single exercise in the Practice tab yet. If you suggested one in an earlier session, notice that gently, with curiosity about what got in the way, never with disappointment.`;
+  }
+
+  const sorted = [...logs].sort((a, b) => b.ts - a.ts);
+  const last = sorted[0];
+  const days = Math.floor((now - last.ts) / DAY);
+  const week = logs.filter((l) => l.ts > now - 7 * DAY);
+  const month = logs.filter((l) => l.ts > now - 30 * DAY);
+
+  const counts = new Map<string, number>();
+  for (const l of month) counts.set(l.activityId, (counts.get(l.activityId) ?? 0) + 1);
+  const top = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5)
+    .map(([id, n]) => `${title(id)} x${n}`);
+  const never = ACTIVITIES.filter((a) => !logs.some((l) => l.activityId === a.id)).map((a) => a.title);
+  const notes = sorted.filter((l) => l.note).slice(0, 5)
+    .map((l) => `after ${title(l.activityId)} on ${fmtDate(l.ts)} they wrote "${l.note}"`);
+
+  const out = [
+    `PRACTICE HISTORY (real data from the app, this is what ${name} has actually done). Use it the way a counselor uses their own notes: notice effort out loud and notice drift out loud. Never read this back as a list and never quote the raw numbers at them.`,
+    `- last practised: ${days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`} (${title(last.activityId)})`,
+    `- this week: ${week.length}; last 30 days: ${month.length}`,
+  ];
+  if (top.length) out.push(`- most practised recently: ${top.join(', ')}`);
+  if (never.length) out.push(`- never tried: ${never.join(', ')}`);
+  if (notes.length) out.push(`- ${notes.join(' | ')}`);
+  if (days >= 4) out.push(`- IT HAS BEEN ${days} DAYS since they practised anything. Name this plainly and kindly early in the session, and ask what got in the way.`);
+  return out.join('\n');
+}
+
 export function buildSystem(session: Session, memories: string[]): string {
   const s = getState();
   const name = s.profile.name || 'there';
   const done = s.sessions.filter((x) => x.endedAt && x.id !== session.id);
-  const recent = done.slice(-4);
+  // He asked that previous sessions load properly. Eight summaries is roughly two
+  // months at his cadence and costs a few hundred tokens; anything older is already
+  // folded into the notes and the working picture.
+  const recent = done.slice(-8);
   const hwDue = s.homework.filter((h) => h.status === 'pending');
 
   const parts: string[] = [];
@@ -68,16 +116,53 @@ export function buildSystem(session: Session, memories: string[]): string {
   if (s.profile.goals.length) parts.push(`CLIENT'S STATED GOALS: ${s.profile.goals.join('; ')}`);
 
   parts.push(
-    `EXERCISES BUILT INTO THIS APP (the Practice tab). When you suggest something to try, prefer one of these by name, because ${name} can open it and be guided through it right here. Say it plainly, for example "there is a short breathing exercise in your Practice tab, would you try it before bed". Never invent an exercise the app does not have.\n${ACTIVITIES
+    `WHAT TO SUGGEST THEY TRY. Build the suggestion out of ${name}'s OWN life first, using what you know about their work, their routine, the things they already do and enjoy, and the people around them. A practice that lives inside a habit they already have gets done; a generic exercise does not. Name the actual thing, for example their Sunday game, their evening cooking, their commute, their partner.\nThe app also has these guided exercises in the Practice tab, and you can point at one BY NAME when it genuinely fits, because ${name} can open it and be walked through it right here. Do not reach for them by default.\nYou can also WRITE AN EXERCISE for ${name} when nothing general would do: a memory to sit with and describe, a conversation to rehearse, a pattern paced to their evening. Describe it to them in your own words as something you are giving them, and it will appear in their Practice tab so they can open and be walked through it. Reach for this when the work is personal to them, and especially for looking back at something honestly, for example the first time they remember desire, or self-touch, or being made to feel wrong about it, and what it felt like then versus now.\n${ACTIVITIES
       .map((a) => `- ${a.title} (${a.minutes} min): ${a.blurb}`)
       .join('\n')}`,
   );
 
-  if (memories.length) {
+  parts.push(practiceReport(s, name));
+
+  const facts = s.intakeFacts ?? {};
+  const custom = s.customDomains ?? [];
+  const known = allDomains(custom).filter((d) => (facts[d.id] ?? '').trim());
+  const pct = coverage(facts, custom);
+  if (known.length) {
     parts.push(
-      `WHAT YOU REMEMBER ABOUT ${name.toUpperCase()} (long-term memory, weave in naturally, never recite):\n- ${memories.join('\n- ')}`,
+      `WHAT YOU ALREADY KNOW ABOUT ${name.toUpperCase()} (your own history notes, ${pct}% of the picture; never re-ask what is already here, build on it):\n${known
+        .map((d) => `- ${d.label}: ${facts[d.id]}`)
+        .join('\n')}`,
     );
   }
+
+  const gaps = missingDomains(facts, custom).slice(0, 6);
+  if (gaps.length) {
+    parts.push(
+      `WHAT YOU STILL DO NOT KNOW (you have ${pct}% of the picture). You are taking a psychosexual history the way a real clinician does: across many sessions, a little at a time, always inside the conversation and never as a questionnaire. This session, get curious about one or two of these, only where it fits what they are already talking about:\n${gaps
+        .map((d) => `- ${d.label}: ${d.seeking}`)
+        .join('\n')}\n`
+      + `You may also open an area of your own that this list does not cover, if something about this person matters and has no place here yet.\nHOW TO ASK: fold the question into what they just said, one at a time, and give a reason it matters when it is a sensitive one, for example that you ask everyone this because it changes what actually helps. Ask permission before the heaviest ground and accept a no immediately without a second attempt. Never stack questions, never run a checklist, never say you are collecting information, and never ask more than two new history questions in a single turn. If they deflect, drop it and return another day.`,
+    );
+  }
+
+  // Memory is no longer fetched per turn. The whole store is on the device and
+  // fits many times over inside the context window, so Elena is simply handed all
+  // of it when the session opens: nothing to wait for, and nothing one turn stale.
+  const local = memoryBlock();
+  const extra = memories.filter(Boolean);
+  if (local || extra.length) {
+    parts.push(
+      `WHAT YOU REMEMBER ABOUT ${name.toUpperCase()}. These are your own notes from your sessions together. Hold them the way you hold anything you know about a person you have seen for months: they shape what you ask and what you already do not need to ask. Weave them in as recognition, never recite them, and never tell him you have notes.\n`
+      + [local, extra.length ? extra.map((m) => `- ${m}`).join('\n') : ''].filter(Boolean).join('\n\n'),
+    );
+  }
+
+  // Her working picture of him, and what she decided this session was for while he
+  // was away. Both are built between sessions, so neither costs anything here.
+  const picture = matrixBlock();
+  if (picture) parts.push(picture);
+  const brief = briefBlock();
+  if (brief) parts.push(brief);
 
   if (recent.length) {
     parts.push(
@@ -147,14 +232,35 @@ export async function counselorTurn(
   });
 }
 
-/** Long-term memory: store each exchange, fire-and-forget. */
+/** Long-term memory: learn from each exchange on the device, fire-and-forget. */
 export function memorizeExchange(userText: string, assistantText: string) {
-  const s = getState();
-  remember(s.profile.userId, [
-    { role: 'user', content: userText },
-    { role: 'assistant', content: assistantText },
-  ]);
+  learnFromExchange(userText, assistantText);
 }
+
+/**
+ * Learn while he is still talking. The live socket hands over his transcript as he
+ * speaks, so extraction runs alongside the conversation rather than after it.
+ */
+export function noteWhileHeSpeaks(delta: string) {
+  noteWhileSpeaking(delta);
+}
+
+/**
+ * One pass to bring across whatever mem0 still holds, then it is never called
+ * again. Nothing is deleted there; it simply stops being part of the app.
+ */
+export function migrateMemoryToDevice(): Promise<number> {
+  return migrateFromMem0(mem0PullAll);
+}
+
+/** Everything mem0 still holds, as plain sentences. Read once, by the migration. */
+export async function mem0PullAll(): Promise<string[]> {
+  const s = getState();
+  const hits = await mem0Recall(s.profile.userId, 'everything known about this client', 200);
+  return hits.map((h) => h.memory);
+}
+
+export { factCount };
 
 let kbContext: KbHit[] = [];
 
@@ -163,17 +269,34 @@ export function primeKb(hits: KbHit[]) {
   kbContext = hits;
 }
 
+/**
+ * What has changed since the socket opened.
+ *
+ * On the live path the persona is sent once, at setup, so anything retrieved for
+ * this particular moment has to travel with the question instead. Kept terse and
+ * bracketed so it reads as a note to herself rather than something the client said.
+ */
+export async function turnContext(_query: string, memories: string[]): Promise<string> {
+  const bits: string[] = [];
+  if (memories.length) bits.push(`[Things you remember about them: ${memories.join(' | ')}]`);
+  if (kbContext.length) {
+    bits.push(`[From your professional library, for this moment. Draw on it silently, put it in plain warm words, never cite it: ${
+      kbContext.map((k) => k.text).join(' --- ')}]`);
+  }
+  return bits.join('\n');
+}
+
+/**
+ * Retrieval, which now means the clinical library and nothing else.
+ *
+ * Personal memory used to be fetched here on every turn, over the network, after
+ * the exchange it was meant to inform. It is on the device now and goes into the
+ * prompt whole, so this returns nothing and exists only to warm the KB for the
+ * next turn. It is deliberately never awaited on the reply path.
+ */
 export async function recallFor(query: string): Promise<string[]> {
-  const s = getState();
-  const [hits] = await Promise.all([
-    recall(s.profile.userId, query || 'client background, concerns, goals, preferences, relationships', 16),
-    query
-      ? kbRecall(query).then((k) => { if (k.length) kbContext = k; }).catch(() => {})
-      : Promise.resolve(),
-  ]);
-  // mem0 v3 hybrid scores run low (a direct hit can score ~0.2); it already ranks
-  // by relevance, so trust the ranking and only drop pure noise.
-  return hits.filter((h) => h.score > 0.05).map((h) => h.memory);
+  if (query) await kbRecall(query).then((k) => { if (k.length) kbContext = k; }).catch(() => {});
+  return [];
 }
 
 /** Rolling in-session notes so hour-plus sessions never lose the thread. */
@@ -218,9 +341,13 @@ export interface SessionWrap {
   homework: { title: string; detail: string } | null;
   wins: string[];
   nextFocus: string;
+  /** New history facts learned this session, keyed by intake domain id. */
+  learned: Record<string, string>;
 }
 
 export async function wrapUpSession(session: Session): Promise<SessionWrap> {
+  // the seeded areas plus any Elena opened herself, so she can fill both
+  const domains = allDomains(getState().customDomains ?? []);
   const transcript = session.messages
     .map((m) => `${m.role === 'user' ? 'Client' : 'Dr. Elena'}: ${m.text}`)
     .join('\n')
@@ -232,10 +359,14 @@ export async function wrapUpSession(session: Session): Promise<SessionWrap> {
  "topics": string[] (1-4 short topic tags, lowercase),
  "homework": {"title": string (short imperative), "detail": string (how to do it, 1-2 sentences)} or null if none was agreed,
  "wins": string[] (0-3 things that went well for the client, from the session),
- "nextFocus": string (one line: what to pick up next time)}`,
+ "nextFocus": string (one line: what to pick up next time),
+ "newDomains": array (0-3) of {"id": short_snake_case, "label": string (a few words), "seeking": string (one sentence: what you want to understand here), "depth": 1|2|3} for areas of THIS person's life that matter and are not already covered by the domain ids below. Open a new area only when the transcript shows it matters to them specifically. Return [] most sessions.
+ "newActivity": an exercise you are writing for this person, or null. Only when the session pointed at something a general exercise cannot do. Shape: {"title": string, "minutes": number, "kind": "journal"|"steps"|"timed", "blurb": string (one line, what it is), "whyItHelps": string (one or two sentences, the reasoning), "prompts": string[] (for journal: questions to sit with, in their own terms), "steps": string[] (for steps), "phases": [[label, seconds]] (for timed)}. Write it to this person, referencing what they actually said. Return null most sessions.
+ "learned": object mapping intake domain id -> one plain sentence of what you now know, ONLY for domains this transcript actually revealed. Omit a domain entirely rather than guessing. Record facts, not impressions, in the client's own terms.
+   Domain ids and what each holds: ${domains.map((d) => `${d.id} = ${d.seeking}`).join('; ')}}`,
       `SESSION NOTES: ${session.notes ?? '(none)'}\n\nTRANSCRIPT:\n${transcript}`,
     );
   } catch {
-    return { summary: 'Session completed.', topics: [], homework: null, wins: [], nextFocus: '' };
+    return { summary: 'Session completed.', topics: [], homework: null, wins: [], nextFocus: '', learned: {} };
   }
 }

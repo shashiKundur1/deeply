@@ -1,3 +1,5 @@
+import type { IntakeDomain } from './intake';
+import type { ActivityDef } from './activities';
 export interface Profile {
   name: string;
   goals: string[];
@@ -7,8 +9,14 @@ export interface Profile {
   speakReplies: boolean;
   sounds: boolean;
   theme: 'dawn' | 'sage' | 'dusk' | 'midnight';
-  voiceProvider: 'rime' | 'cartesia';
+  voiceProvider: 'live' | 'rime' | 'gemini' | 'cartesia';
   lang: 'en' | 'hi';
+  /**
+   * Whether the running transcript is shown during a voice session. Off by
+   * default: reading along turns a conversation into a chat window, and watching
+   * your own words appear pulls you out of talking to someone.
+   */
+  showTranscript: boolean;
   /** Optional user-supplied API keys that override the bundled ones. */
   apiKeys?: { RIME_API_KEY?: string; CARTESIA_API_KEY?: string; GEMINI_API_KEY?: string; DEEPGRAM_API_KEY?: string; MEM0_API_KEY?: string };
   userId: string; // mem0 user id
@@ -83,6 +91,12 @@ export interface AppState {
   sessions: Session[];
   homework: Homework[];
   activityLogs: ActivityLogEntry[];
+  /** Psychosexual history Elena has built up, keyed by intake domain id. */
+  intakeFacts: Record<string, string>;
+  /** Areas of the history Elena opened herself, beyond the seeded ones. */
+  customDomains: IntakeDomain[];
+  /** Exercises Elena wrote for this person specifically. */
+  customActivities: ActivityDef[];
   practiceReminder: PracticeReminder;
   letters: WeeklyLetter[];
 }

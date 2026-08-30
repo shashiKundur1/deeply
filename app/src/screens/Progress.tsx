@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
 import { useStore, completedSessions, streakDays, addLetter, sessionDuration } from '../lib/store';
 import { practiceStreak, heatGrid } from '../lib/activities';
+import { allDomains, coverage, missingDomains } from '../lib/intake';
 import { weeklyLetter } from '../lib/counselor';
 import { Icon, Sheet } from '../components/ui';
+import { matrixStats } from '../lib/personality';
 
 const weekKey = (d = new Date()) => {
   const t = new Date(d);
@@ -112,7 +114,7 @@ function TopicBars({ topics }: { topics: [string, number][] }) {
   );
 }
 
-export default function Progress({ onSettings, onOpenWins }: { onSettings: () => void; onOpenWins: () => void }) {
+export default function Progress({ onSettings, onOpenWins, onOpenMatrix }: { onSettings: () => void; onOpenWins: () => void; onOpenMatrix: () => void }) {
   const state = useStore((s) => s);
   const [view, setView] = useState<'mood' | 'practice' | 'topics'>('mood');
   const [letter, setLetter] = useState<string | null>(null);
@@ -149,6 +151,16 @@ export default function Progress({ onSettings, onOpenWins }: { onSettings: () =>
     }
   };
 
+  const facts = state.intakeFacts ?? {};
+  const custom = state.customDomains ?? [];
+  const domains = allDomains(custom);
+  const pct = coverage(facts, custom);
+  const knownCount = domains.filter((d) => (facts[d.id] ?? '').trim()).length;
+  const nextUp = missingDomains(facts, custom)[0];
+  const ownExercises = (state.customActivities ?? []).length;
+  // recomputed whenever a session lands, which is when the picture can have changed
+  const mx = useMemo(() => matrixStats(), [state.sessions.length, state.activityLogs.length]);
+
   return (
     <div className="screen fade-in stack" style={{ gap: 20 }}>
       <div className="spread">
@@ -162,6 +174,42 @@ export default function Progress({ onSettings, onOpenWins }: { onSettings: () =>
         <div className="hero-stat center"><div className="v">{state.activityLogs.length}</div><div className="k">exercises</div></div>
         <div className="hero-stat center"><div className="v">{minutes < 60 ? `${minutes}m` : `${(minutes / 60).toFixed(1)}h`}</div><div className="k">together</div></div>
       </div>
+
+      <div className="stack" style={{ gap: 10 }}>
+        <div className="label">How well Elena knows you</div>
+        <div className="card stack" style={{ gap: 10 }}>
+          <div className="spread">
+            <div style={{ fontSize: 14.5, fontWeight: 600 }}>{pct}% of your history</div>
+            <div style={{ color: 'var(--text-3)', fontSize: 12.5 }}>{knownCount} of {domains.length} areas</div>
+          </div>
+          <div style={{ height: 7, borderRadius: 4, background: 'var(--bg-high)', overflow: 'hidden' }}>
+            <div style={{ width: `${pct}%`, height: '100%', borderRadius: 4, background: 'var(--accent)', transition: 'width .6s var(--spring)' }} />
+          </div>
+          <div style={{ color: 'var(--text-2)', fontSize: 12.5, lineHeight: 1.5 }}>
+            {nextUp
+              ? `She still wants to understand your ${nextUp.label.toLowerCase()}. It will come up when it fits.`
+              : 'She has the full picture. Everything from here builds on it.'}
+          </div>
+          {ownExercises > 0 && (
+            <div style={{ color: 'var(--text-3)', fontSize: 12 }}>
+              {ownExercises} {ownExercises === 1 ? 'exercise' : 'exercises'} she wrote for you, in Practice.
+            </div>
+          )}
+        </div>
+      </div>
+
+      <button className="card matrix-entry" onClick={onOpenMatrix}>
+        <span className="matrix-entry-orb" aria-hidden="true" />
+        <span className="row-btn-text">
+          <span className="t1">Personality Matrix</span>
+          <span className="t2">
+            {mx.nodes > 0
+              ? `${mx.nodes} things she holds about you, and what each is built on`
+              : 'The map she builds of you. Have a session or two, then open it.'}
+          </span>
+        </span>
+        <Icon name="chevron" />
+      </button>
 
       {(done.length > 0 || state.activityLogs.length > 0) && (
         <button className="card-hero spread" style={{ textAlign: 'left' }} onClick={openLetter} disabled={busy}>

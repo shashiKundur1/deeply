@@ -1,6 +1,11 @@
 import { useSyncExternalStore } from 'react';
 import type { AppState, Session, Homework, ScheduleRule, Profile, ActivityLogEntry, PracticeReminder, WeeklyLetter } from './types';
 import { DEFAULT_VOICE, RIME_SPEAKER, isRimeSpeaker, LANGUAGES, DEFAULT_LANG } from './env';
+import { GEMINI_VOICES, isGeminiVoice } from './gemini-voice';
+import { LIVE_VOICES, isLiveVoice } from './live-voice';
+import { mergeFacts, coverage, cleanDomains, cleanActivity } from './intake';
+import { setAuthoredActivities } from './activities';
+import { ACTIVITIES } from './activities';
 
 const KEY = 'deeply.state.v1';
 
@@ -10,18 +15,22 @@ const defaults: AppState = {
     goals: [],
     onboarded: false,
     createdAt: Date.now(),
-    voiceId: RIME_SPEAKER, // must match the default provider below
+    voiceId: LIVE_VOICES[0].id, // must match the default provider below
     speakReplies: true,
     sounds: true,
     theme: 'dawn',
-    voiceProvider: 'rime',
+    voiceProvider: 'live',
     lang: DEFAULT_LANG,
+    showTranscript: false,
     userId: 'shashi',
   },
   schedule: [],
   sessions: [],
   homework: [],
   activityLogs: [],
+  intakeFacts: {},
+  customDomains: [],
+  customActivities: [],
   practiceReminder: { enabled: true, hour: 8, minute: 30 },
   letters: [],
 };
@@ -44,6 +53,9 @@ function load(): AppState {
       merged.voiceId = langCfg.voices[0].id;
     }
     if (merged.voiceProvider === 'cartesia' && isRimeSpeaker(merged.voiceId)) merged.voiceId = DEFAULT_VOICE;
+    // likewise a Gemini voice name is not valid for any other engine, or the reverse
+    if (merged.voiceProvider === 'gemini' && !isGeminiVoice(merged.voiceId)) merged.voiceId = GEMINI_VOICES[0].id;
+    if (merged.voiceProvider === 'live' && !isLiveVoice(merged.voiceId)) merged.voiceId = LIVE_VOICES[0].id;
     return {
       ...defaults,
       profile: merged,
@@ -52,6 +64,9 @@ function load(): AppState {
       sessions: arr(parsed.sessions),
       homework: arr(parsed.homework),
       activityLogs: arr(parsed.activityLogs),
+      intakeFacts: obj(parsed.intakeFacts) as Record<string, string>,
+      customDomains: arr(parsed.customDomains),
+      customActivities: arr(parsed.customActivities),
       letters: arr(parsed.letters),
     };
   } catch {
@@ -60,6 +75,32 @@ function load(): AppState {
 }
 
 let state: AppState = load();
+setAuthoredActivities(state.customActivities ?? []);
+
+/**
+ * Fold a finished session back into what Elena knows: new facts, any new areas of
+ * the history she decided to open, and an exercise she wrote for this person.
+ */
+export function learnFromSession(w: {
+  learned?: Record<string, string>;
+  newDomains?: unknown;
+  newActivity?: unknown;
+}) {
+  const domains = [...(state.customDomains ?? []), ...cleanDomains(w.newDomains, state.customDomains ?? [])];
+  const acts = [...(state.customActivities ?? [])];
+  const made = cleanActivity(w.newActivity, [...ACTIVITIES, ...acts].map((a) => a.id));
+  if (made) acts.push(made);
+  setAuthoredActivities(acts);
+  setState({
+    customDomains: domains,
+    customActivities: acts,
+    intakeFacts: mergeFacts(state.intakeFacts ?? {}, w.learned ?? {}, domains),
+  });
+}
+
+/** How complete Elena's picture of the client is, 0 to 100. */
+export const knownPercent = (s: AppState = state): number =>
+  coverage(s.intakeFacts ?? {}, s.customDomains ?? []);
 const listeners = new Set<() => void>();
 
 function persist() {

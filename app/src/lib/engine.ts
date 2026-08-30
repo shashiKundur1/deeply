@@ -14,15 +14,8 @@ export interface SpeakPort {
   warmup(): Promise<void> | void;
   beginUtterance(): Promise<void>;
   say(sentence: string, isLast: boolean): Promise<void>;
-  /** Optional: speak text containing inline emotion tags. */
-  sayTagged?(text: string, isLast: boolean): Promise<void>;
   waitUntilDone(): Promise<void>;
   stop(): void;
-  /**
-   * Optional: the client's most recent words, so the speaker can choose an
-   * emotional register for delivery before the turn is spoken.
-   */
-  setContext?(clientText: string): void;
 }
 
 export type EngineEvent =
@@ -30,7 +23,8 @@ export type EngineEvent =
   | { type: 'messages' } // session.messages changed; re-render + persist
   | { type: 'liveReply'; text: string }
   | { type: 'interim'; text: string }
-  | { type: 'toast'; text: string };
+  | { type: 'toast'; text: string }
+  | { type: 'endSession' }; // Elena closed the session herself
 
 export interface EngineIO {
   llmStream(
@@ -48,6 +42,10 @@ export interface EngineIO {
   emit(ev: EngineEvent): void;
   now(): number;
 }
+
+/** Elena appends this when the session is genuinely finished. Never spoken, never shown. */
+export const END_MARK = /<<\s*END[_\s-]?SESSION\s*>>/i;
+const stripEnd = (t: string) => t.replace(END_MARK, '').replace(/\s+$/, '');
 
 const NOTES_EVERY = 24; // messages between rolling-notes refreshes
 
@@ -209,7 +207,6 @@ export class SessionEngine {
     if (!this.speakEnabled() || !this.speaker) return;
     const myTurn = ++this.turn;
     this.busy = true;
-    this.speaker?.setContext?.('crisis'); // deterministic: the firm register
     this.setState('speaking'); // before any await, so barge-in works from the first moment
     try {
       await this.speaker.beginUtterance();
@@ -238,10 +235,6 @@ export class SessionEngine {
 
     const speak = this.speakEnabled() && this.speaker != null;
     const speaker = this.speaker;
-    if (speak && speaker?.setContext) {
-      const lastUser = [...this.session.messages].reverse().find((m) => m.role === 'user');
-      speaker.setContext(lastUser?.text ?? '');
-    }
     const sb = { text: '' };
     let spoke = false;
 
@@ -260,12 +253,12 @@ export class SessionEngine {
         this.memories,
         (delta) => {
           if (ac.signal.aborted) return;
-          this.setLive(this.liveReply + delta);
+          this.setLive(stripEnd(this.liveReply + delta));
           if (speak && speaker) {
             sb.text += delta;
             for (const sent of this.io.sentenceChunks(sb)) {
               spoke = true;
-              void (speaker.sayTagged ? speaker.sayTagged(sent, false) : speaker.say(sent, false));
+              void speaker.say(sent, false);
             }
           }
         },
@@ -276,10 +269,16 @@ export class SessionEngine {
     }
     if (ac.signal.aborted) return; // barge-in already restored state
 
+    // the marker carries no sentence punctuation, so it is still sitting in the
+    // buffer here: drop it before the final flush so it is never spoken
+    const closing = END_MARK.test(sb.text) || END_MARK.test(full);
+    sb.text = stripEnd(sb.text);
+    full = stripEnd(full);
+
     if (speak && speaker) {
       for (const sent of this.io.sentenceChunks(sb, true)) {
         spoke = true;
-        void (speaker.sayTagged ? speaker.sayTagged(sent, false) : speaker.say(sent, false));
+        void speaker.say(sent, false);
       }
       if (spoke) {
         void speaker.say(' ', true);
@@ -310,6 +309,7 @@ export class SessionEngine {
       this.io.emit({ type: 'messages' });
     }
     this.setLive('');
+    if (closing) this.io.emit({ type: 'endSession' });
     if (this.turn === myTurn) {
       this.busy = false;
       if (!this.ended) this.setState(this.listening ? 'listening' : 'idle');

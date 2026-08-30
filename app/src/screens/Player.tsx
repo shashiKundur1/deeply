@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ActivityDef } from '../lib/activities';
 import { playSound } from '../lib/sound';
+import { startAmbience, type Ambience } from '../lib/ambience';
+import { getState } from '../lib/store';
 import { pushBack } from '../lib/backnav';
 import { Icon } from '../components/ui';
 
@@ -61,11 +63,23 @@ function TimedPlayer({ activity, onDone }: { activity: ActivityDef; onDone: (id:
   const intoPhase = inCycle - phaseStart;
   const phaseLeft = Math.max(1, phases[phaseIdx][1] - intoPhase);
 
+  // A quiet bed under the exercise, synthesised rather than played from a file so
+  // it works offline, weighs nothing, and can follow the breath. Off when he has
+  // turned sounds off.
+  const bed = useRef<Ambience | null>(null);
+  useEffect(() => {
+    if (!getState().profile.sounds) return;
+    bed.current = startAmbience();
+    return () => { bed.current?.stop(); bed.current = null; };
+  }, []);
+
   useEffect(() => {
     if (phaseIdx !== lastPhase.current) {
       lastPhase.current = phaseIdx;
       playSound('breathCue', 0.22);
+      bed.current?.cue(PHASE_CLASS(phases[phaseIdx][0]) as 'inhale' | 'hold' | 'exhale' | 'steady');
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phaseIdx]);
 
   useEffect(() => {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useStore, unfinishedSession, getState, closeStaleSessions } from './lib/store';
 import type { Session } from './lib/types';
 import { syncNotifications } from './lib/notify';
@@ -13,11 +13,15 @@ import Practice from './screens/Practice';
 import Calendar from './screens/Calendar';
 import Progress from './screens/Progress';
 import Settings from './screens/Settings';
+import MatrixScreen from './screens/Matrix';
 import SessionScreen from './screens/Session';
 import { ActivityDetail, SessionDetail, HomeworkScreen, WinsScreen } from './screens/Details';
 import { ActivityPlayer } from './screens/Player';
 import { addActivityLog, uid } from './lib/store';
 import { playSound } from './lib/sound';
+import { startAgent } from './lib/agent';
+import { attachBackgroundWork, handOverContext } from './lib/background';
+import { mem0PullAll } from './lib/counselor';
 import type { ActivityDef } from './lib/activities';
 
 type Tab = 'home' | 'practice' | 'calendar' | 'progress';
@@ -34,8 +38,12 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('home');
   const [inSession, setInSession] = useState<false | { resume?: Session }>(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [showMatrix, setShowMatrix] = useState(false);
   const [detail, setDetail] = useState<Detail>(null);
   const [playing, setPlaying] = useState<ActivityDef | null>(null);
+  // read by the background agent, which must never run mid-session
+  const inSessionRef = useRef(false);
+  useEffect(() => { inSessionRef.current = inSession !== false; }, [inSession]);
 
   const apiKeys = useStore((s) => s.profile.apiKeys);
   useEffect(() => {
@@ -47,6 +55,20 @@ export default function App() {
       closeStaleSessions(); // a session abandoned yesterday still counts as time spent
       void syncNotifications();
     }
+  }, [onboarded]);
+
+  // Elena keeps working while nobody is talking to her: she tidies her notes,
+  // redraws her picture of him, and decides what the next session is for. It is
+  // paused whenever he is actually in a session, so it never competes for the
+  // network with the conversation.
+  useEffect(() => {
+    if (!onboarded) return;
+    const stopAgent = startAgent(() => inSessionRef.current, mem0PullAll);
+    // ...and the same preparation continues with the app closed, on WorkManager.
+    // Best effort by design: if Android never runs it, the in-app pass above does
+    // the identical work the next time he opens Deeply.
+    const detach = attachBackgroundWork();
+    return () => { stopAgent(); detach(); };
   }, [onboarded]);
 
   // dev-only: ?screen=practice|calendar|progress|settings|activity:<id>|homework|wins for captures
@@ -90,10 +112,16 @@ export default function App() {
     return (
       <SessionScreen
         resume={inSession.resume}
-        onExit={() => setInSession(false)}
+        onExit={() => {
+          setInSession(false);
+          // a finished session changes what she should prepare for, so the packet
+          // she works from while closed is replaced rather than left stale
+          void handOverContext({ reset: true }).catch(() => {});
+        }}
       />
     );
   }
+  if (showMatrix) return <MatrixScreen onClose={() => setShowMatrix(false)} />;
   if (showSettings) return <Settings onBack={() => setShowSettings(false)} />;
 
   if (playing) {
@@ -140,7 +168,7 @@ export default function App() {
       )}
       {tab === 'practice' && <Practice onSettings={() => setShowSettings(true)} onOpen={(id) => setDetail({ kind: 'activity', id })} />}
       {tab === 'calendar' && <Calendar onSettings={() => setShowSettings(true)} onOpenSession={(id) => setDetail({ kind: 'session', id })} />}
-      {tab === 'progress' && <Progress onSettings={() => setShowSettings(true)} onOpenWins={() => setDetail({ kind: 'wins' })} />}
+      {tab === 'progress' && <Progress onSettings={() => setShowSettings(true)} onOpenWins={() => setDetail({ kind: 'wins' })} onOpenMatrix={() => setShowMatrix(true)} />}
 
       <nav className="tabbar">
         <button className={`tab${tab === 'home' ? ' active' : ''}`} onClick={() => setTab('home')}>

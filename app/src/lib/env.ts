@@ -16,7 +16,7 @@ export const GEMINI_MODEL = 'gemini-3.7-flash';
 export const GEMINI_FALLBACK_MODEL = 'gemini-2.5-flash';
 export const CARTESIA_VERSION = '2026-03-01';
 export const RIME_MODEL = 'mistv2'; // the only model with pause + phoneme control
-export const RIME_SPEAKER = 'cove';
+export const RIME_SPEAKER = 'harrison_mary';
 /** A Rime speaker is a name; a Cartesia voice is a UUID. Used to detect mismatches. */
 export const isRimeSpeaker = (v: string): boolean => !!v && !/^[0-9a-f-]{30,}$/i.test(v);
 export const RIME_VOICES = [
@@ -45,20 +45,24 @@ export const LANGUAGES: Record<LangCode, {
 }> = {
   en: {
     label: 'English', native: 'English',
-    rimeLang: 'eng', model: 'mistv2', sampleRate: 22050, deepgram: 'en',
+    // arcana is Rime's expressive model: it breathes, pauses and varies pitch on
+    // its own. mistv2 is the low-latency model and reads lines flat, which is why
+    // Elena sounded synthetic. Arcana costs about 0.5s more per reply.
+    rimeLang: 'eng', model: 'arcana', sampleRate: 24000, deepgram: 'en',
     voices: [
-      { id: 'cove', name: 'Warm and empathetic' },
-      { id: 'rain', name: 'Calm and easygoing' },
-      { id: 'pearl', name: 'Older, wise and unhurried' },
-      { id: 'marissa', name: 'Steady and clear' },
+      { id: 'harrison_mary', name: 'Warm and steady' },
+      { id: 'cohen_emily', name: 'Warm and approachable' },
+      { id: 'moss', name: 'Calm and grounded' },
+      { id: 'vashti', name: 'British, expressive' },
+      { id: 'wright_julianne', name: 'Older, warm and unhurried' },
     ],
   },
   hi: {
     label: 'Hinglish', native: 'हिंदी + English',
-    rimeLang: 'hin', model: 'coda', sampleRate: 24000, deepgram: 'hi',
+    rimeLang: 'hin', model: 'arcana', sampleRate: 24000, deepgram: 'hi',
     voices: [
-      { id: 'nadi', name: 'Balanced and warm' },
-      { id: 'taru', name: 'Steady (male)' },
+      { id: 'arya', name: 'Warm and even' },
+      { id: 'anaya', name: 'Clear and professional' },
     ],
   },
 };

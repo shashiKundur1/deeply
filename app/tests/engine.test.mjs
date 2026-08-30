@@ -247,5 +247,42 @@ await test('end() flushes pending and hard-stops', async () => {
   assert.equal(eng.getState(), 'idle');
 });
 
+// Elena's own closing marker: never spoken, never stored, ends the call
+await test('closing marker ends the session and is never spoken', async () => {
+  const spoken = [];
+  const io = makeIO({ reply: 'That is real progress. Take care of yourself this week. <<END_SESSION>>' });
+  const speaker = {
+    say: async (t) => { spoken.push(t); },
+    beginUtterance: async () => {}, waitUntilDone: async () => {}, stop: () => {}, destroy: () => {},
+    warmup: async () => {}, setVoice: () => {},
+  };
+  const s = session();
+  const eng = new SessionEngine({ session: s, io, speaker, speakEnabled: () => true });
+  await eng.start();
+  const said = spoken.join(' ');
+  assert.ok(!/END_SESSION|<<|>>/.test(said), `marker leaked into speech: ${said}`);
+  const stored = s.messages.map((m) => m.text).join(' ');
+  assert.ok(!/END_SESSION|<<|>>/.test(stored), `marker leaked into transcript: ${stored}`);
+  assert.ok(io.events.some((e) => e.type === 'endSession'), 'no endSession event emitted');
+  assert.ok(/take care of yourself/i.test(said), 'the goodbye itself was lost');
+});
+
+await test('an ordinary reply does not end the session', async () => {
+  const io = makeIO({ reply: 'That sounds heavy. What was that like?' });
+  const s = session();
+  const eng = new SessionEngine({ session: s, io, speaker: null });
+  await eng.start();
+  assert.ok(!io.events.some((e) => e.type === 'endSession'), 'ended the session unprompted');
+});
+
+await test('the live transcript never shows the marker mid-stream', async () => {
+  const io = makeIO({ reply: 'Goodbye for now. <<END_SESSION>>' });
+  const s = session();
+  const eng = new SessionEngine({ session: s, io, speaker: null });
+  await eng.start();
+  const live = io.events.filter((e) => e.type === 'liveReply').map((e) => e.text);
+  assert.ok(!live.some((t) => /<|>|END_SESSION/.test(t)), `marker appeared live: ${live.filter((t)=>/</.test(t))}`);
+});
+
 console.log(`engine: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

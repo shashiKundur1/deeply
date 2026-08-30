@@ -38,6 +38,9 @@ const paths: Record<string, ReactNode> = {
   bell: <path d="M6 9.5a6 6 0 0 1 12 0c0 5 2 6 2 6H4s2-1 2-6M10 19.5a2.2 2.2 0 0 0 4 0" />,
   leaf: <path d="M5 19C5 10 10 4.5 19.5 4.5c0 9.5-5.5 14.5-13 14.5H5zm0 0c3-6 6.5-9.5 11-12" />,
   trash: <path d="M4.5 6.5h15M9.5 6V4h5v2M7 6.5 8 20.5h8l1-14M10.5 10v7M13.5 10v7" />,
+  chevron: <path d="m9 5 7 7-7 7" />,
+  refresh: <path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v4h-4" />,
+  clock: <path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5.2l3.4 2" />,
 };
 
 export function Icon({ name, size = 22 }: { name: keyof typeof paths | string; size?: number }) {

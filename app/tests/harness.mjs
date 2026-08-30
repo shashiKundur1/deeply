@@ -24,6 +24,45 @@ globalThis.fetch = async (input, init) => {
   }
   return _fetch(input, init);
 };
+/**
+ * Minimal Web Audio stand-in. Node has no AudioContext, so this lets the real
+ * scheduling and playback code run headlessly: buffers are allocated, sources are
+ * started, and onended fires on a timer as it would in a browser.
+ */
+globalThis.AudioContext = class {
+  constructor(opts = {}) {
+    this.sampleRate = opts.sampleRate ?? 44100;
+    this.state = 'running';
+    this.currentTime = 0;
+    this.destination = {};
+    this._t0 = Date.now();
+  }
+  get _now() { return (Date.now() - this._t0) / 1000; }
+  async resume() { this.state = 'running'; }
+  async close() { this.state = 'closed'; }
+  createBuffer(channels, frames, rate) {
+    const data = new Float32Array(frames);
+    return { duration: frames / rate, length: frames, sampleRate: rate, getChannelData: () => data };
+  }
+  /** The microphone side: enough for listen() to wire itself up headlessly. */
+  createMediaStreamSource() { return { connect() {} }; }
+  createScriptProcessor() {
+    const node = { onaudioprocess: null, connect() {}, disconnect() {} };
+    return node;
+  }
+  createBufferSource() {
+    const src = {
+      buffer: null, onended: null, connect() {},
+      start() {
+        const ms = Math.min(50, (src.buffer?.duration ?? 0) * 1000);
+        setTimeout(() => src.onended?.(), ms);
+      },
+      stop() { src.onended?.(); },
+    };
+    return src;
+  }
+};
+
 export const app = await import('./dist/app.mjs');
 const env = fs.readFileSync(new URL('../../.env', import.meta.url), 'utf8');
 export const KEYS = Object.fromEntries(

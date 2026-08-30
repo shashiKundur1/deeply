@@ -2,7 +2,7 @@
 // languages even though the Hindi model has no bracket-pause support.
 import { app, KEYS, gem, text, reporter } from './harness.mjs';
 const R = reporter('language');
-const { emotion: E, store, env } = app;
+const { store, env, voice: V } = app;
 const LANGS = env.LANGUAGES;
 
 /* ───────── 1. Config is coherent ───────── */
@@ -13,8 +13,8 @@ const LANGS = env.LANGUAGES;
     R.check(`${code}: model and language code set`, !!cfg.model && !!cfg.rimeLang);
     R.check(`${code}: sample rate is sane`, cfg.sampleRate >= 16000 && cfg.sampleRate <= 48000, `${cfg.sampleRate}`);
   }
-  R.check('hindi uses a model that actually carries hindi voices', LANGS.hi.model === 'coda');
-  R.check('english keeps the model with bracket pauses', LANGS.en.model === 'mistv2');
+  R.check('both languages use the expressive model',
+    LANGS.hi.model === 'arcana' && LANGS.en.model === 'arcana', `${LANGS.en.model}/${LANGS.hi.model}`);
 }
 
 /* ───────── 2. Every listed voice works on the live service ───────── */
@@ -51,62 +51,33 @@ const LANGS = env.LANGUAGES;
   R.check('and is a plausible length for the text', seconds > 4 && seconds < 18, `${seconds.toFixed(2)}s`);
 }
 
-/* ───────── 4. The emotion map is identical across languages ───────── */
+/* ───────── 4. Both languages send plain text, unmodified ───────── */
 {
-  const en = E.shape('You have been carrying this alone.', 'tender');
-  const hi = E.shape('आप ये अकेले carry कर रहे हैं.', 'tender');
-  R.check('same register gives the same speed in both languages', en.speed === hi.speed, `${en.speed} vs ${hi.speed}`);
-  R.check('the emotion map is language independent',
-    JSON.stringify(E.EMOTION_MAP.tender) === JSON.stringify(E.EMOTION_MAP.tender));
+  const hindi = 'आप ये अकेले carry कर रहे हैं. सबसे heavy हिस्सा क्या है?';
+  const parts = V.splitForRime(hindi);
+  R.check('hinglish is sent as one untouched request', parts.length === 1 && parts[0] === hindi);
+  R.check('no markup is added to hindi', !/<\d+>|\[[^\]]+\]/.test(parts.join(' ')));
 
-  // register selection must work on code-mixed input too
-  R.check('hinglish shame cue selects tender',
-    E.pickRegister('मुझे बहुत shame feel होता है') === 'tender',
-    E.pickRegister('मुझे बहुत shame feel होता है'));
-  R.check('hinglish panic cue selects grounding',
-    E.pickRegister('मेरा chest tight है and I am panicking') === 'grounding',
-    E.pickRegister('मेरा chest tight है and I am panicking'));
-  R.check('hinglish crisis cue still wins',
-    E.pickRegister('कभी कभी लगता है I want to kill myself') === 'firm');
+  const english = 'You have been carrying this alone.';
+  R.check('english is sent untouched', V.splitForRime(english)[0] === english);
 }
 
-/* ───────── 5. Pauses land in Hindi even without bracket support ───────── */
+/* ───────── 5. Hindi speaks with Rime's own expression ───────── */
 {
   const cfg = LANGS.hi;
   const line = 'आप ये अकेले carry कर रहे हैं. सबसे heavy हिस्सा क्या है?';
-  const d = E.shape(line, 'tender');
-  const pauseMs = [...d.text.matchAll(/<(\d{2,4})>/g)].reduce((a, m) => a + Number(m[1]), 0);
-  R.check('the map still asks for pauses in hindi', pauseMs > 300, `${pauseMs}ms requested`);
-
-  // coda would reject or speak the tags, so the engine must strip them and
-  // render the silence itself. Prove the stripped text is what gets sent.
-  const spoken = E.stripMarkup(d.text);
-  R.check('markup is removed before sending to a non-bracket model', !/[<>[\]]/.test(spoken), spoken.slice(0, 60));
-
   const res = await fetch('https://users.rime.ai/v1/rime-tts', {
     method: 'POST',
     headers: { Authorization: `Bearer ${KEYS.RIME_API_KEY}`, Accept: 'audio/L16', 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      text: spoken, speaker: cfg.voices[0].id, modelId: cfg.model, lang: cfg.rimeLang,
-      samplingRate: cfg.sampleRate, timeScaleFactor: Number((1 / d.speed).toFixed(3)),
+      text: line, speaker: cfg.voices[0].id, modelId: cfg.model, lang: cfg.rimeLang, samplingRate: cfg.sampleRate,
     }),
   });
-  R.check('stripped hinglish is accepted by the hindi model', res.status === 200, `${res.status}`);
-
-  // and the rate control works in the same direction
-  const dur = async (ts) => {
-    const r = await fetch('https://users.rime.ai/v1/rime-tts', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${KEYS.RIME_API_KEY}`, Accept: 'audio/L16', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: spoken, speaker: cfg.voices[0].id, modelId: cfg.model, lang: cfg.rimeLang, samplingRate: cfg.sampleRate, timeScaleFactor: ts }),
-    });
-    return r.ok ? (await r.arrayBuffer()).byteLength / (cfg.sampleRate * 2) : 0;
-  };
-  const fast = await dur(0.85);
-  const slow = await dur(1.25);
-  R.metric('hindi fast', Number(fast.toFixed(2)), 's');
-  R.metric('hindi tender', Number(slow.toFixed(2)), 's');
-  R.check('tender delivery is slower in hindi too', slow > fast * 1.15, `${fast.toFixed(2)}s -> ${slow.toFixed(2)}s`);
+  const bytes = res.ok ? (await res.arrayBuffer()).byteLength : 0;
+  const seconds = bytes / (cfg.sampleRate * 2);
+  R.check('hinglish is spoken as written', res.status === 200 && bytes > 20000, `${res.status}`);
+  R.metric('hinglish duration', Number(seconds.toFixed(2)), 's');
+  R.check('duration tracks the words, with no artificial stretching', seconds > 3 && seconds < 12, `${seconds.toFixed(2)}s`);
 }
 
 /* ───────── 6. The model replies in real Hinglish, not translated Hindi ───────── */

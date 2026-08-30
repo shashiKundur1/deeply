@@ -6,3 +6,6 @@ android/.gradle/
 app/.env.local
 tests/dist/
 private/
+
+# After Effects render intermediates — 549MB of regenerable frames
+brand/ae/seq/

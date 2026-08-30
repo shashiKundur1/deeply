@@ -5,7 +5,8 @@
 // the shipped defaults and nothing else.
 import { app, KEYS, reporter } from './harness.mjs';
 const R = reporter('app-defaults');
-const { store, emotion } = app;
+const { store, voice } = app;
+const EN = app.env.LANGUAGES.en;
 
 /* ───────── 1. Defaults are internally consistent ───────── */
 {
@@ -14,17 +15,30 @@ const { store, emotion } = app;
   R.metric('default provider', p.voiceProvider, '');
   R.metric('default voiceId', p.voiceId, '');
   R.check('a default voice is set', !!p.voiceId);
+  // every engine has its own naming; sending one engine's id to another is rejected
+  const belongs = {
+    live: (id) => app.liveVoice.isLiveVoice(id),
+    gemini: (id) => app.geminiVoice.isGeminiVoice(id),
+    rime: (id) => !/^[0-9a-f-]{30,}$/i.test(id),
+    cartesia: (id) => /^[0-9a-f-]{30,}$/i.test(id),
+  };
   R.check('the default voice matches the default provider',
-    p.voiceProvider === 'rime' ? !/^[0-9a-f-]{30,}$/i.test(p.voiceId) : /^[0-9a-f-]{30,}$/i.test(p.voiceId),
-    `${p.voiceProvider} + ${p.voiceId}`);
+    belongs[p.voiceProvider]?.(p.voiceId) === true, `${p.voiceProvider} + ${p.voiceId}`);
   R.check('replies are spoken by default', p.speakReplies === true);
 }
 
 /* ───────── 2. The default voice actually works against the live service ───────── */
 {
   const p = store.getState().profile;
+  if (p.voiceProvider === 'live') {
+    const lv = new app.liveVoice.LiveVoice({ apiKey: KEYS.GEMINI_API_KEY, speaker: p.voiceId });
+    lv.setSystemPrompt('You are Dr. Elena.');
+    const problem = await lv.selfTest();
+    R.check('the shipped default voice connects', problem === null, problem ?? '');
+    lv.destroy();
+  }
   if (p.voiceProvider === 'rime') {
-    const v = new emotion.RimeVoice({ apiKey: KEYS.RIME_API_KEY, speaker: p.voiceId });
+    const v = new voice.Voice({ apiKey: KEYS.RIME_API_KEY, speaker: p.voiceId, lang: p.lang ?? 'en' });
     const problem = await v.selfTest();
     R.check('the shipped default voice passes its own self-test', problem === null, problem ?? '');
 
@@ -32,7 +46,7 @@ const { store, emotion } = app;
     const res = await fetch('https://users.rime.ai/v1/rime-tts', {
       method: 'POST',
       headers: { Authorization: `Bearer ${KEYS.RIME_API_KEY}`, Accept: 'audio/L16', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: 'Hello.', speaker: p.voiceId, modelId: 'mistv2', lang: 'eng', samplingRate: 22050 }),
+      body: JSON.stringify({ text: 'Hello.', speaker: p.voiceId, modelId: EN.model, lang: EN.rimeLang, samplingRate: EN.sampleRate }),
     });
     const bytes = res.ok ? (await res.arrayBuffer()).byteLength : 0;
     R.check('the live service accepts the default speaker name', res.status === 200, `status ${res.status}`);
@@ -42,14 +56,13 @@ const { store, emotion } = app;
 
 /* ───────── 3. Every selectable voice in the UI is valid for its provider ───────── */
 {
-  const rimeIds = (emotion.RIME_VOICES ?? app.env?.RIME_VOICES ?? []).map?.((v) => v.id) ?? [];
-  const listed = rimeIds.length ? rimeIds : ['cove', 'rain', 'pearl', 'marissa'];
+  const listed = (app.env?.LANGUAGES?.en?.voices ?? []).map((v) => v.id);
   const failures = [];
   for (const id of listed) {
     const res = await fetch('https://users.rime.ai/v1/rime-tts', {
       method: 'POST',
       headers: { Authorization: `Bearer ${KEYS.RIME_API_KEY}`, Accept: 'audio/L16', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: 'Hello.', speaker: id, modelId: 'mistv2', lang: 'eng', samplingRate: 22050 }),
+      body: JSON.stringify({ text: 'Hello.', speaker: id, modelId: EN.model, lang: EN.rimeLang, samplingRate: EN.sampleRate }),
     });
     if (res.status !== 200) failures.push(`${id} -> ${res.status}`);
   }

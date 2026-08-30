@@ -3,7 +3,9 @@ import { useStore, updateProfile, setPracticeReminder } from '../lib/store';
 import { pushBack } from '../lib/backnav';
 import { syncNotifications } from '../lib/notify';
 import { VOICES, RIME_VOICES, overrideKeys, ENV, LANGUAGES } from '../lib/env';
-import { RimeVoice } from '../emotion-engine-rime';
+import { GEMINI_VOICES, GeminiVoice } from '../lib/gemini-voice';
+import { LIVE_VOICES, LiveVoice } from '../lib/live-voice';
+import { Voice } from '../lib/voice';
 import { Icon } from '../components/ui';
 import { TimePicker } from '../components/TimePicker';
 import portrait from '../assets/elena.jpg';
@@ -50,13 +52,23 @@ export default function Settings({ onBack }: { onBack: () => void }) {
 
   const testVoice = async () => {
     setVoiceTest('Testing…');
-    if (profile.voiceProvider !== 'rime') { setVoiceTest('Switch to Rime to test here.'); return; }
-    const v = new RimeVoice({ apiKey: ENV.RIME_API_KEY, speaker: profile.voiceId });
+    if (profile.voiceProvider === 'cartesia') { setVoiceTest('Switch to another engine to test here.'); return; }
+    if (profile.voiceProvider === 'live') {
+      const lv = new LiveVoice({ apiKey: ENV.GEMINI_API_KEY, speaker: profile.voiceId });
+      lv.setSystemPrompt('You are Dr. Elena. Say one short warm greeting, nothing else.');
+      const problem = await lv.selfTest();
+      setVoiceTest(problem ?? 'Connected.');
+      if (!problem) { await lv.ask('Say hello to me in one short sentence.').catch(() => {}); }
+      setTimeout(() => lv.destroy(), 12000);
+      return;
+    }
+    const v = profile.voiceProvider === 'gemini'
+      ? new GeminiVoice({ apiKey: ENV.GEMINI_API_KEY, speaker: profile.voiceId })
+      : new Voice({ apiKey: ENV.RIME_API_KEY, speaker: profile.voiceId, lang: profile.lang });
     const problem = await v.selfTest();
     if (problem) { setVoiceTest(`Not working: ${problem}`); return; }
     try {
-      v.setContext('');
-      await v.begin();
+      await v.beginUtterance();
       await v.say('This is how I will sound in our sessions.', true);
       await v.waitUntilDone();
       setVoiceTest('Working. You should have heard me just now.');
@@ -132,7 +144,11 @@ export default function Settings({ onBack }: { onBack: () => void }) {
               style={{ flex: 1, justifyContent: 'center', minHeight: 48, flexDirection: 'column', gap: 2, padding: '8px 6px' }}
               role="radio"
               aria-checked={profile.lang === code}
-              onClick={() => updateProfile({ lang: code, voiceId: cfg.voices[0].id, voiceProvider: 'rime' })}
+              onClick={() => updateProfile(
+                profile.voiceProvider === 'gemini' || profile.voiceProvider === 'live'
+                  ? { lang: code }
+                  : { lang: code, voiceId: cfg.voices[0].id, voiceProvider: 'rime' },
+              )}
             >
               <span style={{ fontSize: 13.5, fontWeight: 600 }}>{cfg.label}</span>
               <span style={{ fontSize: 11, opacity: 0.75 }}>{cfg.native}</span>
@@ -147,7 +163,7 @@ export default function Settings({ onBack }: { onBack: () => void }) {
       <div className="stack" style={{ gap: 10 }}>
         <div className="label">Voice engine</div>
         <div className="row" style={{ gap: 8 }} role="radiogroup" aria-label="Voice engine">
-          {([['rime', 'Rime'], ['cartesia', 'Cartesia']] as const).map(([id, label]) => (
+          {([['live', 'Gemini Live'], ['rime', 'Rime'], ['gemini', 'Gemini'], ['cartesia', 'Cartesia']] as const).map(([id, label]) => (
             <button
               key={id}
               className={`chip${profile.voiceProvider === id ? ' on' : ''}`}
@@ -156,7 +172,9 @@ export default function Settings({ onBack }: { onBack: () => void }) {
               aria-checked={profile.voiceProvider === id}
               onClick={() => updateProfile({
                 voiceProvider: id,
-                voiceId: id === 'rime' ? RIME_VOICES[0].id : VOICES[0].id,
+                voiceId: id === 'rime' ? RIME_VOICES[0].id
+                  : id === 'gemini' ? GEMINI_VOICES[0].id
+                  : id === 'live' ? LIVE_VOICES[0].id : VOICES[0].id,
               })}
             >
               {label}
@@ -171,7 +189,10 @@ export default function Settings({ onBack }: { onBack: () => void }) {
       <div className="stack" style={{ gap: 10 }}>
         <div className="label">Her voice</div>
         <div className="stack" style={{ gap: 8 }} role="radiogroup" aria-label="Counselor voice">
-          {(profile.voiceProvider === 'cartesia' ? VOICES : (LANGUAGES[profile.lang] ?? LANGUAGES.en).voices).map((v) => (
+          {(profile.voiceProvider === 'cartesia' ? VOICES
+            : profile.voiceProvider === 'gemini' ? GEMINI_VOICES
+            : profile.voiceProvider === 'live' ? LIVE_VOICES
+            : (LANGUAGES[profile.lang] ?? LANGUAGES.en).voices).map((v) => (
             <button
               key={v.id}
               className="card spread"
@@ -205,6 +226,18 @@ export default function Settings({ onBack }: { onBack: () => void }) {
           <div style={{ color: 'var(--text-3)', fontSize: 12.5, marginTop: 2 }}>Turn off for silent, text-only sessions</div>
         </div>
         <Toggle label="Speak replies aloud" on={profile.speakReplies} onFlip={() => updateProfile({ speakReplies: !profile.speakReplies })} />
+      </div>
+
+      <div className="card spread">
+        <div>
+          <div style={{ fontWeight: 600, fontSize: 14.5 }}>Show the transcript</div>
+          <div style={{ color: 'var(--text-3)', fontSize: 12.5, marginTop: 2 }}>Off by default, so a session is talking, not reading</div>
+        </div>
+        <Toggle
+          label="Show the transcript while talking"
+          on={profile.showTranscript}
+          onFlip={() => updateProfile({ showTranscript: !profile.showTranscript })}
+        />
       </div>
 
       <div className="card spread">

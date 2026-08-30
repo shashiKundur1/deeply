@@ -2,11 +2,10 @@
  * Dedicated detail screens: per-activity, per-session, homework, wins.
  */
 import { useEffect, useMemo } from 'react';
-import { useStore, setHomeworkStatus, completedSessions } from '../lib/store';
+import { useStore, completedSessions } from '../lib/store';
 import { byId, doneToday } from '../lib/activities';
 import type { ActivityDef } from '../lib/types-details';
 import { pushBack } from '../lib/backnav';
-import { syncNotifications } from '../lib/notify';
 import { Icon } from '../components/ui';
 
 const iconImages = import.meta.glob('../assets/icons/*.jpg', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
@@ -207,7 +206,6 @@ export function HomeworkScreen({ onBack }: { onBack: () => void }) {
       )}
       {pending.map((h) => (
         <div key={h.id} className="card row" style={{ gap: 14, padding: 15 }}>
-          <button className="task-check" aria-label="Mark done" onClick={() => { setHomeworkStatus(h.id, 'done'); void syncNotifications(); }} />
           <div style={{ flex: 1 }}>
             <div style={{ fontWeight: 600, fontSize: 14.5 }}>{h.title}</div>
             <div style={{ color: 'var(--text-2)', fontSize: 13, marginTop: 3, lineHeight: 1.5 }}>{h.detail}</div>
@@ -220,7 +218,6 @@ export function HomeworkScreen({ onBack }: { onBack: () => void }) {
       {done.length > 0 && <div className="label" style={{ marginTop: 6 }}>Completed</div>}
       {done.map((h) => (
         <div key={h.id} className="card row" style={{ gap: 14, padding: 15, opacity: 0.7 }}>
-          <div className={`task-check${h.status === 'done' ? ' done' : ''}`}>{h.status === 'done' && <Icon name="check" size={14} />}</div>
           <div style={{ flex: 1 }}>
             <div style={{ fontWeight: 600, fontSize: 14 }}>{h.title}</div>
             <div style={{ color: 'var(--text-3)', fontSize: 11.5, marginTop: 3 }}>

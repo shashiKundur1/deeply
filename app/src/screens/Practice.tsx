@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useStore, completedSessions } from '../lib/store';
 import {
-  ACTIVITIES, byId, dailyPlan, dateKey, doneToday, completedToday, practiceStreak,
+  allActivities, byId, dailyPlan, dateKey, doneToday, completedToday, practiceStreak,
 } from '../lib/activities';
 import { Icon } from '../components/ui';
 
@@ -116,7 +116,7 @@ export default function Practice({ onSettings, onOpen }: { onSettings: () => voi
 
       <div className="stack" style={{ gap: 10 }}>
         <div className="label">Full library</div>
-        {ACTIVITIES.filter((a) => !plan.includes(a.id)).map((a) => <Tile key={a.id} id={a.id} />)}
+        {allActivities().filter((a) => !plan.includes(a.id)).map((a) => <Tile key={a.id} id={a.id} />)}
       </div>
 
     </div>
